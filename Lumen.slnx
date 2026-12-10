@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="Lumen.vcxproj" Id="0dd7e9a3-1472-444b-abfe-8bdf478fcb81" />
+</Solution>

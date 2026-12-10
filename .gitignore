@@ -1,0 +1,13 @@
+# Visual Studio
+.vs/
+x64/
+Lumen/x64/
+*.user
+*.pdb
+*.ilk
+*.obj
+*.log
+*.tlog
+
+# Local only (not committed)
+notes/
