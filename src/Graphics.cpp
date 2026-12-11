@@ -1,5 +1,6 @@
 #include "Graphics.h"
 
+#include <DirectXMath.h>
 #include <cstdio>
 #include <iterator>
 
@@ -125,6 +126,17 @@ bool Graphics::CreateTriangle(HWND hwnd)
         ReportFailure(hwnd, L"CreateBuffer (vertex)", hr);
         return false;
     }
+
+    D3D11_BUFFER_DESC cbDesc{};
+    cbDesc.ByteWidth = sizeof(DirectX::XMMATRIX);
+    cbDesc.Usage = D3D11_USAGE_DEFAULT;
+    cbDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+
+    hr = m_device->CreateBuffer(&cbDesc, nullptr, &m_constantBuffer);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreateBuffer (constant)", hr);
+        return false;
+    }
     return true;
 }
 
@@ -134,8 +146,11 @@ void Graphics::BeginFrame(const float clearColor[4])
     m_context->ClearRenderTargetView(m_rtv.Get(), clearColor);
 }
 
-void Graphics::DrawTriangle()
+void Graphics::DrawTriangle(float angle)
 {
+    const DirectX::XMMATRIX world = DirectX::XMMatrixTranspose(DirectX::XMMatrixRotationZ(angle) * DirectX::XMMatrixScaling(9.0f / 16.0f, 1.0f, 1.0f));
+    m_context->UpdateSubresource(m_constantBuffer.Get(), 0, nullptr, &world, 0, 0);
+
     const UINT stride = sizeof(Vertex);
     const UINT offset = 0;
 
@@ -143,6 +158,7 @@ void Graphics::DrawTriangle()
     m_context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     m_context->IASetVertexBuffers(0, 1, m_vertexBuffer.GetAddressOf(), &stride, &offset);
     m_context->VSSetShader(m_vertexShader.Get(), nullptr, 0);
+    m_context->VSSetConstantBuffers(0, 1, m_constantBuffer.GetAddressOf());
     m_context->RSSetViewports(1, &m_viewport);
     m_context->PSSetShader(m_pixelShader.Get(), nullptr, 0);
 

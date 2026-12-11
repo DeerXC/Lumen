@@ -1,11 +1,14 @@
 #include "Graphics.h"
 #include "Window.h"
 
+#include <chrono>
+
 namespace {
 
 constexpr int kWidth = 1280;
 constexpr int kHeight = 720;
 constexpr float kClearColor[4] = { 0.02f, 0.03f, 0.08f, 1.0f };
+constexpr float kSpinSpeed = 1.0f;
 
 }
 
@@ -23,9 +26,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     }
     window.Show(showCommand);
 
+    float angle = 0.0f;
+    auto previous = std::chrono::steady_clock::now();
+
     while (window.ProcessMessages()) {
+        const auto now = std::chrono::steady_clock::now();
+        const float dt = std::chrono::duration<float>(now - previous).count();
+        previous = now;
+
+        angle += kSpinSpeed * dt;
+
         graphics.BeginFrame(kClearColor);
-        graphics.DrawTriangle();
+        graphics.DrawTriangle(angle);
         if (!graphics.EndFrame()) {
             return 1;
         }

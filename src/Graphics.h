@@ -9,7 +9,7 @@ public:
     bool Initialize(HWND hwnd, int width, int height);
 
     void BeginFrame(const float clearColor[4]);
-    void DrawTriangle();
+    void DrawTriangle(float angle);
     bool EndFrame();
 
 private:
@@ -25,4 +25,5 @@ private:
     Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pixelShader;
     Microsoft::WRL::ComPtr<ID3D11InputLayout> m_inputLayout;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_vertexBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_constantBuffer;
 };
