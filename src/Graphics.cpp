@@ -1,6 +1,10 @@
 #include "Graphics.h"
 
 #include <cstdio>
+#include <iterator>
+
+#include "BasicPS.h"
+#include "BasicVS.h"
 
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
@@ -15,6 +19,11 @@ void ReportFailure(HWND hwnd, const wchar_t* call, HRESULT hr)
     swprintf_s(text, L"%s failed (HRESULT 0x%08X)", call, static_cast<unsigned>(hr));
     MessageBoxW(hwnd, text, L"Lumen", MB_ICONERROR);
 }
+
+struct Vertex
+{
+    float x, y, z;
+};
 
 }
 
@@ -65,6 +74,57 @@ bool Graphics::Initialize(HWND hwnd, int width, int height)
         ReportFailure(hwnd, L"CreateRenderTargetView", hr);
         return false;
     }
+
+    m_viewport.Width = static_cast<float>(width);
+    m_viewport.Height = static_cast<float>(height);
+    m_viewport.MaxDepth = 1.0f;
+
+    return CreateTriangle(hwnd);
+}
+
+bool Graphics::CreateTriangle(HWND hwnd)
+{
+    HRESULT hr = m_device->CreateVertexShader(g_BasicVS, sizeof(g_BasicVS), nullptr, &m_vertexShader);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreateVertexShader", hr);
+        return false;
+    }
+
+    hr = m_device->CreatePixelShader(g_BasicPS, sizeof(g_BasicPS), nullptr, &m_pixelShader);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreatePixelShader", hr);
+        return false;
+    }
+
+    const D3D11_INPUT_ELEMENT_DESC layout[] = {
+        { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+    };
+    hr = m_device->CreateInputLayout(layout, static_cast<UINT>(std::size(layout)),
+                                     g_BasicVS, sizeof(g_BasicVS), &m_inputLayout);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreateInputLayout", hr);
+        return false;
+    }
+
+    const Vertex vertices[] = {
+        {  0.0f,  0.5f, 0.0f },
+        {  0.5f, -0.5f, 0.0f },
+        { -0.5f, -0.5f, 0.0f },
+    };
+
+    D3D11_BUFFER_DESC bd{};
+    bd.ByteWidth = sizeof(vertices);
+    bd.Usage = D3D11_USAGE_IMMUTABLE;
+    bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+
+    D3D11_SUBRESOURCE_DATA initData{};
+    initData.pSysMem = vertices;
+
+    hr = m_device->CreateBuffer(&bd, &initData, &m_vertexBuffer);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreateBuffer (vertex)", hr);
+        return false;
+    }
     return true;
 }
 
@@ -72,6 +132,21 @@ void Graphics::BeginFrame(const float clearColor[4])
 {
     m_context->OMSetRenderTargets(1, m_rtv.GetAddressOf(), nullptr);
     m_context->ClearRenderTargetView(m_rtv.Get(), clearColor);
+}
+
+void Graphics::DrawTriangle()
+{
+    const UINT stride = sizeof(Vertex);
+    const UINT offset = 0;
+
+    m_context->IASetInputLayout(m_inputLayout.Get());
+    m_context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    m_context->IASetVertexBuffers(0, 1, m_vertexBuffer.GetAddressOf(), &stride, &offset);
+    m_context->VSSetShader(m_vertexShader.Get(), nullptr, 0);
+    m_context->RSSetViewports(1, &m_viewport);
+    m_context->PSSetShader(m_pixelShader.Get(), nullptr, 0);
+
+    m_context->Draw(3, 0);
 }
 
 bool Graphics::EndFrame()

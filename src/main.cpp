@@ -25,6 +25,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
 
     while (window.ProcessMessages()) {
         graphics.BeginFrame(kClearColor);
+        graphics.DrawTriangle();
         if (!graphics.EndFrame()) {
             return 1;
         }
