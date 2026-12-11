@@ -148,7 +148,7 @@ void Graphics::BeginFrame(const float clearColor[4])
 
 void Graphics::DrawTriangle(float angle)
 {
-    const DirectX::XMMATRIX world = DirectX::XMMatrixTranspose(DirectX::XMMatrixRotationZ(angle) * DirectX::XMMatrixScaling(9.0f / 16.0f, 1.0f, 1.0f));
+    const DirectX::XMMATRIX world = DirectX::XMMatrixTranspose(DirectX::XMMatrixRotationZ(angle) * DirectX::XMMatrixTranslation(0.0f, 0.0f, 2.0f) * DirectX::XMMatrixPerspectiveFovLH(DirectX::XMConvertToRadians(60.0f), m_viewport.Width / m_viewport.Height, 0.1f, 100.0f));
     m_context->UpdateSubresource(m_constantBuffer.Get(), 0, nullptr, &world, 0, 0);
 
     const UINT stride = sizeof(Vertex);
