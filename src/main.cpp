@@ -37,7 +37,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         angle += kSpinSpeed * dt;
 
         graphics.BeginFrame(kClearColor);
-        graphics.DrawCube(angle);
+        graphics.DrawCube(DirectX::XMMatrixRotationY(angle) * DirectX::XMMatrixTranslation(0.0f, 0.0f, 2.0f));
+        graphics.DrawCube(DirectX::XMMatrixRotationY(angle) * DirectX::XMMatrixTranslation(0.5f, 0.0f, 3.5f));
         if (!graphics.EndFrame()) {
             return 1;
         }

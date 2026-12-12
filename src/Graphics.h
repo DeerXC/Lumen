@@ -1,5 +1,6 @@
 #pragma once
 
+#include <DirectXMath.h>
 #include <d3d11.h>
 #include <wrl/client.h>
 
@@ -9,7 +10,7 @@ public:
     bool Initialize(HWND hwnd, int width, int height);
 
     void BeginFrame(const float clearColor[4]);
-    void DrawCube(float angle);
+    void DrawCube(DirectX::FXMMATRIX world);
     bool EndFrame();
 
 private:
@@ -19,6 +20,8 @@ private:
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> m_context;
     Microsoft::WRL::ComPtr<IDXGISwapChain> m_swapChain;
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_rtv;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> m_depthBuffer;
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_dsv;
     D3D11_VIEWPORT m_viewport{};
 
     Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader;

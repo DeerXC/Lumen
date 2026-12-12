@@ -78,6 +78,28 @@ bool Graphics::Initialize(HWND hwnd, int width, int height)
         return false;
     }
 
+    D3D11_TEXTURE2D_DESC depthDesc{};
+    depthDesc.Width = width;
+    depthDesc.Height = height;
+    depthDesc.MipLevels = 1;
+    depthDesc.ArraySize = 1;
+    depthDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+    depthDesc.SampleDesc.Count = 1;
+    depthDesc.Usage = D3D11_USAGE_DEFAULT;
+    depthDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+
+    hr = m_device->CreateTexture2D(&depthDesc, nullptr, &m_depthBuffer);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreateTexture2D (depth)", hr);
+        return false;
+    }
+
+    hr = m_device->CreateDepthStencilView(m_depthBuffer.Get(), nullptr, &m_dsv);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreateDepthStencilView", hr);
+        return false;
+    }
+
     m_viewport.Width = static_cast<float>(width);
     m_viewport.Height = static_cast<float>(height);
     m_viewport.MaxDepth = 1.0f;
@@ -194,14 +216,17 @@ bool Graphics::CreateCube(HWND hwnd)
 
 void Graphics::BeginFrame(const float clearColor[4])
 {
-    m_context->OMSetRenderTargets(1, m_rtv.GetAddressOf(), nullptr);
+    m_context->OMSetRenderTargets(1, m_rtv.GetAddressOf(), m_dsv.Get());
     m_context->ClearRenderTargetView(m_rtv.Get(), clearColor);
+    m_context->ClearDepthStencilView(m_dsv.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
 }
 
-void Graphics::DrawCube(float angle)
+void Graphics::DrawCube(DirectX::FXMMATRIX world)
 {
-    const DirectX::XMMATRIX world = DirectX::XMMatrixTranspose(DirectX::XMMatrixRotationY(angle) * DirectX::XMMatrixTranslation(0.0f, 0.0f, 2.0f) * DirectX::XMMatrixPerspectiveFovLH(DirectX::XMConvertToRadians(60.0f), m_viewport.Width / m_viewport.Height, 0.1f, 100.0f));
-    m_context->UpdateSubresource(m_constantBuffer.Get(), 0, nullptr, &world, 0, 0);
+    const DirectX::XMMATRIX projection = DirectX::XMMatrixPerspectiveFovLH(
+        DirectX::XMConvertToRadians(60.0f), m_viewport.Width / m_viewport.Height, 0.1f, 100.0f);
+    const DirectX::XMMATRIX transform = DirectX::XMMatrixTranspose(world * projection);
+    m_context->UpdateSubresource(m_constantBuffer.Get(), 0, nullptr, &transform, 0, 0);
 
     const UINT stride = sizeof(Vertex);
     const UINT offset = 0;
