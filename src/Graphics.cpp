@@ -25,6 +25,7 @@ void ReportFailure(HWND hwnd, const wchar_t* call, HRESULT hr)
 struct Vertex
 {
     float x, y, z;
+    float nx, ny, nz;
 };
 
 }
@@ -100,6 +101,7 @@ bool Graphics::CreateCube(HWND hwnd)
 
     const D3D11_INPUT_ELEMENT_DESC layout[] = {
         { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0 },
     };
     hr = m_device->CreateInputLayout(layout, static_cast<UINT>(std::size(layout)),
                                      g_BasicVS, sizeof(g_BasicVS), &m_inputLayout);
@@ -109,14 +111,35 @@ bool Graphics::CreateCube(HWND hwnd)
     }
 
     const Vertex vertices[] = {
-        { -0.5f,  0.5f, -0.5f },
-        {  0.5f,  0.5f, -0.5f },
-        {  0.5f, -0.5f, -0.5f },
-        { -0.5f, -0.5f, -0.5f },
-        { -0.5f,  0.5f,  0.5f },
-        {  0.5f,  0.5f,  0.5f },
-        {  0.5f, -0.5f,  0.5f },
-        { -0.5f, -0.5f,  0.5f },
+        { -0.5f,  0.5f, -0.5f,   0.0f,  0.0f, -1.0f },
+        {  0.5f,  0.5f, -0.5f,   0.0f,  0.0f, -1.0f },
+        {  0.5f, -0.5f, -0.5f,   0.0f,  0.0f, -1.0f },
+        { -0.5f, -0.5f, -0.5f,   0.0f,  0.0f, -1.0f },
+
+        {  0.5f,  0.5f,  0.5f,   0.0f,  0.0f,  1.0f },
+        { -0.5f,  0.5f,  0.5f,   0.0f,  0.0f,  1.0f },
+        { -0.5f, -0.5f,  0.5f,   0.0f,  0.0f,  1.0f },
+        {  0.5f, -0.5f,  0.5f,   0.0f,  0.0f,  1.0f },
+
+        { -0.5f,  0.5f,  0.5f,   0.0f,  1.0f,  0.0f },
+        {  0.5f,  0.5f,  0.5f,   0.0f,  1.0f,  0.0f },
+        {  0.5f,  0.5f, -0.5f,   0.0f,  1.0f,  0.0f },
+        { -0.5f,  0.5f, -0.5f,   0.0f,  1.0f,  0.0f },
+
+        { -0.5f, -0.5f, -0.5f,   0.0f, -1.0f,  0.0f },
+        {  0.5f, -0.5f, -0.5f,   0.0f, -1.0f,  0.0f },
+        {  0.5f, -0.5f,  0.5f,   0.0f, -1.0f,  0.0f },
+        { -0.5f, -0.5f,  0.5f,   0.0f, -1.0f,  0.0f },
+
+        { -0.5f,  0.5f,  0.5f,  -1.0f,  0.0f,  0.0f },
+        { -0.5f,  0.5f, -0.5f,  -1.0f,  0.0f,  0.0f },
+        { -0.5f, -0.5f, -0.5f,  -1.0f,  0.0f,  0.0f },
+        { -0.5f, -0.5f,  0.5f,  -1.0f,  0.0f,  0.0f },
+
+        {  0.5f,  0.5f, -0.5f,   1.0f,  0.0f,  0.0f },
+        {  0.5f,  0.5f,  0.5f,   1.0f,  0.0f,  0.0f },
+        {  0.5f, -0.5f,  0.5f,   1.0f,  0.0f,  0.0f },
+        {  0.5f, -0.5f, -0.5f,   1.0f,  0.0f,  0.0f },
     };
 
     D3D11_BUFFER_DESC bd{};
@@ -134,12 +157,12 @@ bool Graphics::CreateCube(HWND hwnd)
     }
 
     const uint16_t indices[] = {
-        0, 1, 2,  2, 3, 0,
-        5, 4, 7,  7, 6, 5,
-        4, 5, 1,  1, 0, 4,
-        3, 2, 6,  6, 7, 3,
-        4, 0, 3,  3, 7, 4,
-        1, 5, 6,  6, 2, 1,
+         0,  1,  2,   2,  3,  0,
+         4,  5,  6,   6,  7,  4,
+         8,  9, 10,  10, 11,  8,
+        12, 13, 14,  14, 15, 12,
+        16, 17, 18,  18, 19, 16,
+        20, 21, 22,  22, 23, 20,
     };
 
     D3D11_BUFFER_DESC ibDesc{};

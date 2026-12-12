@@ -1,4 +1,10 @@
-float4 PSMain() : SV_TARGET
+struct VSOut
 {
-    return float4(1.0f, 0.8f, 0.3f, 1.0f);
+    float4 pos : SV_POSITION;
+    float3 normal : NORMAL;
+};
+
+float4 PSMain(VSOut i) : SV_TARGET
+{
+    return float4(i.normal * 0.5f + 0.5f, 1.0f);
 }
