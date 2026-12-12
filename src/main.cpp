@@ -37,7 +37,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         angle += kSpinSpeed * dt;
 
         graphics.BeginFrame(kClearColor);
-        graphics.DrawTriangle(angle);
+        graphics.DrawCube(angle);
         if (!graphics.EndFrame()) {
             return 1;
         }

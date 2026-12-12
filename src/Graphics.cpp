@@ -1,6 +1,7 @@
 #include "Graphics.h"
 
 #include <DirectXMath.h>
+#include <cstdint>
 #include <cstdio>
 #include <iterator>
 
@@ -80,10 +81,10 @@ bool Graphics::Initialize(HWND hwnd, int width, int height)
     m_viewport.Height = static_cast<float>(height);
     m_viewport.MaxDepth = 1.0f;
 
-    return CreateTriangle(hwnd);
+    return CreateCube(hwnd);
 }
 
-bool Graphics::CreateTriangle(HWND hwnd)
+bool Graphics::CreateCube(HWND hwnd)
 {
     HRESULT hr = m_device->CreateVertexShader(g_BasicVS, sizeof(g_BasicVS), nullptr, &m_vertexShader);
     if (FAILED(hr)) {
@@ -108,9 +109,14 @@ bool Graphics::CreateTriangle(HWND hwnd)
     }
 
     const Vertex vertices[] = {
-        {  0.0f,  0.5f, 0.0f },
-        {  0.5f, -0.5f, 0.0f },
-        { -0.5f, -0.5f, 0.0f },
+        { -0.5f,  0.5f, -0.5f },
+        {  0.5f,  0.5f, -0.5f },
+        {  0.5f, -0.5f, -0.5f },
+        { -0.5f, -0.5f, -0.5f },
+        { -0.5f,  0.5f,  0.5f },
+        {  0.5f,  0.5f,  0.5f },
+        {  0.5f, -0.5f,  0.5f },
+        { -0.5f, -0.5f,  0.5f },
     };
 
     D3D11_BUFFER_DESC bd{};
@@ -124,6 +130,29 @@ bool Graphics::CreateTriangle(HWND hwnd)
     hr = m_device->CreateBuffer(&bd, &initData, &m_vertexBuffer);
     if (FAILED(hr)) {
         ReportFailure(hwnd, L"CreateBuffer (vertex)", hr);
+        return false;
+    }
+
+    const uint16_t indices[] = {
+        0, 1, 2,  2, 3, 0,
+        5, 4, 7,  7, 6, 5,
+        4, 5, 1,  1, 0, 4,
+        3, 2, 6,  6, 7, 3,
+        4, 0, 3,  3, 7, 4,
+        1, 5, 6,  6, 2, 1,
+    };
+
+    D3D11_BUFFER_DESC ibDesc{};
+    ibDesc.ByteWidth = sizeof(indices);
+    ibDesc.Usage = D3D11_USAGE_IMMUTABLE;
+    ibDesc.BindFlags = D3D11_BIND_INDEX_BUFFER;
+
+    D3D11_SUBRESOURCE_DATA ibData{};
+    ibData.pSysMem = indices;
+
+    hr = m_device->CreateBuffer(&ibDesc, &ibData, &m_indexBuffer);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreateBuffer (index)", hr);
         return false;
     }
 
@@ -146,9 +175,9 @@ void Graphics::BeginFrame(const float clearColor[4])
     m_context->ClearRenderTargetView(m_rtv.Get(), clearColor);
 }
 
-void Graphics::DrawTriangle(float angle)
+void Graphics::DrawCube(float angle)
 {
-    const DirectX::XMMATRIX world = DirectX::XMMatrixTranspose(DirectX::XMMatrixRotationZ(angle) * DirectX::XMMatrixTranslation(0.0f, 0.0f, 2.0f) * DirectX::XMMatrixPerspectiveFovLH(DirectX::XMConvertToRadians(60.0f), m_viewport.Width / m_viewport.Height, 0.1f, 100.0f));
+    const DirectX::XMMATRIX world = DirectX::XMMatrixTranspose(DirectX::XMMatrixRotationY(angle) * DirectX::XMMatrixTranslation(0.0f, 0.0f, 2.0f) * DirectX::XMMatrixPerspectiveFovLH(DirectX::XMConvertToRadians(60.0f), m_viewport.Width / m_viewport.Height, 0.1f, 100.0f));
     m_context->UpdateSubresource(m_constantBuffer.Get(), 0, nullptr, &world, 0, 0);
 
     const UINT stride = sizeof(Vertex);
@@ -161,8 +190,8 @@ void Graphics::DrawTriangle(float angle)
     m_context->VSSetConstantBuffers(0, 1, m_constantBuffer.GetAddressOf());
     m_context->RSSetViewports(1, &m_viewport);
     m_context->PSSetShader(m_pixelShader.Get(), nullptr, 0);
-
-    m_context->Draw(3, 0);
+    m_context->IASetIndexBuffer(m_indexBuffer.Get(), DXGI_FORMAT_R16_UINT, 0);
+    m_context->DrawIndexed(36, 0, 0);
 }
 
 bool Graphics::EndFrame()
