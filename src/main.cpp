@@ -1,14 +1,36 @@
 #include "Graphics.h"
 #include "Window.h"
 
-#include <chrono>
+#include <iterator>
 
 namespace {
 
 constexpr int kWidth = 1280;
 constexpr int kHeight = 720;
 constexpr float kClearColor[4] = { 0.02f, 0.03f, 0.08f, 1.0f };
-constexpr float kSpinSpeed = 1.0f;
+
+constexpr const char* kLevel[] = {
+    "##########",
+    "#........#",
+    "#..##....#",
+    "#..#.....#",
+    "#........#",
+    "##########",
+};
+
+void DrawLevel(Graphics& graphics)
+{
+    const int rows = static_cast<int>(std::size(kLevel));
+    for (int row = 0; row < rows; ++row) {
+        for (int col = 0; kLevel[row][col] != '\0'; ++col) {
+            if (kLevel[row][col] == '#') {
+                const float x = static_cast<float>(col);
+                const float z = static_cast<float>(rows - 1 - row);
+                graphics.DrawCube(DirectX::XMMatrixTranslation(x, 0.0f, z));
+            }
+        }
+    }
+}
 
 }
 
@@ -26,19 +48,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     }
     window.Show(showCommand);
 
-    float angle = 0.0f;
-    auto previous = std::chrono::steady_clock::now();
-
     while (window.ProcessMessages()) {
-        const auto now = std::chrono::steady_clock::now();
-        const float dt = std::chrono::duration<float>(now - previous).count();
-        previous = now;
-
-        angle += kSpinSpeed * dt;
+        graphics.SetView(DirectX::XMMatrixLookAtLH(
+            DirectX::XMVectorSet(4.5f, 8.0f, -5.0f, 0.0f),
+            DirectX::XMVectorSet(4.5f, 0.0f, 2.5f, 0.0f),
+            DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f)));
 
         graphics.BeginFrame(kClearColor);
-        graphics.DrawCube(DirectX::XMMatrixRotationY(angle) * DirectX::XMMatrixTranslation(0.0f, 0.0f, 2.0f));
-        graphics.DrawCube(DirectX::XMMatrixRotationY(angle) * DirectX::XMMatrixTranslation(0.5f, 0.0f, 3.5f));
+        DrawLevel(graphics);
+        graphics.DrawCube(DirectX::XMMatrixScaling(10.0f, 0.1f, 6.0f) * DirectX::XMMatrixTranslation(4.5f, -0.55f, 2.5f));
         if (!graphics.EndFrame()) {
             return 1;
         }

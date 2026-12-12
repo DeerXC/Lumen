@@ -214,6 +214,11 @@ bool Graphics::CreateCube(HWND hwnd)
     return true;
 }
 
+void Graphics::SetView(DirectX::FXMMATRIX view)
+{
+    DirectX::XMStoreFloat4x4(&m_view, view);
+}
+
 void Graphics::BeginFrame(const float clearColor[4])
 {
     m_context->OMSetRenderTargets(1, m_rtv.GetAddressOf(), m_dsv.Get());
@@ -225,7 +230,8 @@ void Graphics::DrawCube(DirectX::FXMMATRIX world)
 {
     const DirectX::XMMATRIX projection = DirectX::XMMatrixPerspectiveFovLH(
         DirectX::XMConvertToRadians(60.0f), m_viewport.Width / m_viewport.Height, 0.1f, 100.0f);
-    const DirectX::XMMATRIX transform = DirectX::XMMatrixTranspose(world * projection);
+    const DirectX::XMMATRIX view = DirectX::XMLoadFloat4x4(&m_view);
+    const DirectX::XMMATRIX transform = DirectX::XMMatrixTranspose(world * view * projection);
     m_context->UpdateSubresource(m_constantBuffer.Get(), 0, nullptr, &transform, 0, 0);
 
     const UINT stride = sizeof(Vertex);

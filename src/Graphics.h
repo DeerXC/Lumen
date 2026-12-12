@@ -9,6 +9,7 @@ class Graphics
 public:
     bool Initialize(HWND hwnd, int width, int height);
 
+    void SetView(DirectX::FXMMATRIX view);
     void BeginFrame(const float clearColor[4]);
     void DrawCube(DirectX::FXMMATRIX world);
     bool EndFrame();
@@ -23,6 +24,10 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Texture2D> m_depthBuffer;
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_dsv;
     D3D11_VIEWPORT m_viewport{};
+    DirectX::XMFLOAT4X4 m_view{ 1.0f, 0.0f, 0.0f, 0.0f,
+                                0.0f, 1.0f, 0.0f, 0.0f,
+                                0.0f, 0.0f, 1.0f, 0.0f,
+                                0.0f, 0.0f, 0.0f, 1.0f };
 
     Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader;
     Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pixelShader;
