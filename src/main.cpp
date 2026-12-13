@@ -2,6 +2,8 @@
 #include "Timer.h"
 #include "Window.h"
 
+#include <algorithm>
+#include <cmath>
 #include <iterator>
 
 namespace {
@@ -11,6 +13,7 @@ constexpr int kHeight = 720;
 constexpr float kClearColor[4] = { 0.02f, 0.03f, 0.08f, 1.0f };
 constexpr float kPlayerSpeed = 3.0f;
 constexpr float kPlayerSize = 0.6f;
+constexpr float kPlayerRadius = kPlayerSize * 0.5f;
 
 constexpr const char* kLevel[] = {
     "##########",
@@ -30,6 +33,37 @@ void DrawLevel(Graphics& graphics)
                 const float x = static_cast<float>(col);
                 const float z = static_cast<float>(rows - 1 - row);
                 graphics.DrawCube(DirectX::XMMatrixTranslation(x, 0.0f, z));
+            }
+        }
+    }
+}
+
+void PushOutOfWall(float& playerX, float& playerZ, float wallX, float wallZ)
+{
+    const float closestX = std::clamp(playerX, wallX - 0.5f, wallX + 0.5f);
+    const float closestZ = std::clamp(playerZ, wallZ - 0.5f, wallZ + 0.5f);
+
+    const float dx = playerX - closestX;
+    const float dz = playerZ - closestZ;
+    const float distSq = dx * dx + dz * dz;
+
+    if (distSq >= kPlayerRadius * kPlayerRadius || distSq == 0.0f) {
+        return;
+    }
+
+    const float dist = std::sqrt(distSq);
+    const float push = (kPlayerRadius - dist) / dist;
+    playerX += dx * push;
+    playerZ += dz * push;
+}
+
+void CollideWithLevel(float& playerX, float& playerZ)
+{
+    const int rows = static_cast<int>(std::size(kLevel));
+    for (int row = 0; row < rows; ++row) {
+        for (int col = 0; kLevel[row][col] != '\0'; ++col) {
+            if (kLevel[row][col] == '#') {
+                PushOutOfWall(playerX, playerZ, static_cast<float>(col), static_cast<float>(rows - 1 - row));
             }
         }
     }
@@ -73,6 +107,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         if (window.IsKeyDown('D')) {
             playerX += kPlayerSpeed * dt;
         }
+
+        CollideWithLevel(playerX, playerZ);
 
         graphics.SetView(DirectX::XMMatrixLookAtLH(
             DirectX::XMVectorSet(playerX, 8.0f, playerZ-7.5f, 0.0f),
