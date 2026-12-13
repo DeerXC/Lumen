@@ -75,8 +75,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         }
 
         graphics.SetView(DirectX::XMMatrixLookAtLH(
-            DirectX::XMVectorSet(4.5f, 8.0f, -5.0f, 0.0f),
-            DirectX::XMVectorSet(4.5f, 0.0f, 2.5f, 0.0f),
+            DirectX::XMVectorSet(playerX, 8.0f, playerZ-7.5f, 0.0f),
+            DirectX::XMVectorSet(playerX, 0.0f, playerZ, 0.0f),
             DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f)));
 
         graphics.BeginFrame(kClearColor);
