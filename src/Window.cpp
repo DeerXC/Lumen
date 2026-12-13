@@ -39,7 +39,7 @@ bool Window::Create(HINSTANCE instance, int width, int height, const wchar_t* ti
     m_hwnd = CreateWindowExW(0, kClassName, title, style,
                              CW_USEDEFAULT, CW_USEDEFAULT,
                              rc.right - rc.left, rc.bottom - rc.top,
-                             nullptr, nullptr, instance, nullptr);
+                             nullptr, nullptr, instance, this);
     return m_hwnd != nullptr;
 }
 
@@ -62,9 +62,37 @@ bool Window::ProcessMessages()
     return true;
 }
 
+bool Window::IsKeyDown(int key) const
+{
+    if (key < 0 || key >= 256) {
+        return false;
+    }
+    return m_keys[key];
+}
+
 LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+    if (msg == WM_NCCREATE) {
+        const auto* create = reinterpret_cast<const CREATESTRUCTW*>(lp);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(create->lpCreateParams));
+    }
+
+    auto* window = reinterpret_cast<Window*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    if (window) {
+        return window->HandleMessage(hwnd, msg, wp, lp);
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+LRESULT Window::HandleMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
     switch (msg) {
+    case WM_KEYDOWN:
+        m_keys[wp] = true;
+        return 0;
+    case WM_KEYUP:
+        m_keys[wp] = false;
+        return 0;
     case WM_DESTROY:
         PostQuitMessage(0);
         return 0;

@@ -1,4 +1,5 @@
 #include "Graphics.h"
+#include "Timer.h"
 #include "Window.h"
 
 #include <iterator>
@@ -8,6 +9,8 @@ namespace {
 constexpr int kWidth = 1280;
 constexpr int kHeight = 720;
 constexpr float kClearColor[4] = { 0.02f, 0.03f, 0.08f, 1.0f };
+constexpr float kPlayerSpeed = 3.0f;
+constexpr float kPlayerSize = 0.6f;
 
 constexpr const char* kLevel[] = {
     "##########",
@@ -48,7 +51,29 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     }
     window.Show(showCommand);
 
+    Timer timer;
+    float playerX = 1.0f;
+    float playerZ = 1.0f;
+
     while (window.ProcessMessages()) {
+        const float dt = timer.Tick();
+
+        if (window.IsKeyDown('W')) {
+            playerZ += kPlayerSpeed * dt;
+        }
+
+        if (window.IsKeyDown('S')) {
+            playerZ -= kPlayerSpeed * dt;
+        }
+
+        if (window.IsKeyDown('A')) {
+            playerX -= kPlayerSpeed * dt;
+        }
+
+        if (window.IsKeyDown('D')) {
+            playerX += kPlayerSpeed * dt;
+        }
+
         graphics.SetView(DirectX::XMMatrixLookAtLH(
             DirectX::XMVectorSet(4.5f, 8.0f, -5.0f, 0.0f),
             DirectX::XMVectorSet(4.5f, 0.0f, 2.5f, 0.0f),
@@ -57,6 +82,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         graphics.BeginFrame(kClearColor);
         DrawLevel(graphics);
         graphics.DrawCube(DirectX::XMMatrixScaling(10.0f, 0.1f, 6.0f) * DirectX::XMMatrixTranslation(4.5f, -0.55f, 2.5f));
+        graphics.DrawCube(DirectX::XMMatrixScaling(kPlayerSize, kPlayerSize, kPlayerSize) *
+                          DirectX::XMMatrixTranslation(playerX, -0.5f + kPlayerSize * 0.5f, playerZ));
         if (!graphics.EndFrame()) {
             return 1;
         }
