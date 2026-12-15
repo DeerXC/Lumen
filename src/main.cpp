@@ -185,21 +185,29 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     while (window.ProcessMessages()) {
         const float dt = timer.Tick();
 
+        float moveX = 0.0f;
+        float moveZ = 0.0f;
         if (window.IsKeyDown('W')) {
-            playerZ += kPlayerSpeed * dt;
+            moveZ += 1.0f;
         }
-
         if (window.IsKeyDown('S')) {
-            playerZ -= kPlayerSpeed * dt;
+            moveZ -= 1.0f;
         }
-
         if (window.IsKeyDown('A')) {
-            playerX -= kPlayerSpeed * dt;
+            moveX -= 1.0f;
+        }
+        if (window.IsKeyDown('D')) {
+            moveX += 1.0f;
         }
 
-        if (window.IsKeyDown('D')) {
-            playerX += kPlayerSpeed * dt;
+        const float length = std::sqrt(moveX * moveX + moveZ * moveZ);
+        if (length > 0.0f) {
+            moveX /= length;
+            moveZ /= length;
         }
+
+        playerX += moveX * kPlayerSpeed * dt;
+        playerZ += moveZ * kPlayerSpeed * dt;
 
         candle -= dt;
         candle = std::max(0.0f, candle);
@@ -229,7 +237,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         graphics.SetLight({ playerX, 0.5f, playerZ }, lightRadius);
 
         graphics.SetView(DirectX::XMMatrixLookAtLH(
-            DirectX::XMVectorSet(playerX, 8.0f, playerZ-7.5f, 0.0f),
+            DirectX::XMVectorSet(playerX, 3.5f, playerZ-5.0f, 0.0f),
             DirectX::XMVectorSet(playerX, 0.0f, playerZ, 0.0f),
             DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f)));
 
