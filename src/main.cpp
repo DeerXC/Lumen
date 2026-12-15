@@ -14,6 +14,7 @@ constexpr int kWidth = 1280;
 constexpr int kHeight = 720;
 constexpr float kClearColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 constexpr float kPlayerSpeed = 3.0f;
+constexpr float kCameraFollow = 5.0f;
 constexpr float kPlayerSize = 0.6f;
 constexpr float kPlayerRadius = kPlayerSize * 0.5f;
 
@@ -179,11 +180,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     float playerX = 1.0f;
     float playerZ = 1.0f;
     FindPlayerStart(playerX, playerZ);
+    float cameraX = playerX;
+    float cameraZ = playerZ;
+
     std::vector<Orb> orbs = FindOrbs();
     float candle = 30.0f;
 
     while (window.ProcessMessages()) {
-        const float dt = timer.Tick();
+        const float dt = std::min(timer.Tick(), 0.1f);
 
         float moveX = 0.0f;
         float moveZ = 0.0f;
@@ -214,6 +218,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
 
         CollideWithLevel(playerX, playerZ);
 
+        const float t = kCameraFollow * dt;
+        cameraX = cameraX + (playerX - cameraX) * t;
+        cameraZ = cameraZ + (playerZ - cameraZ) * t;
+
         for (Orb& orb : orbs) {
             if (orb.respawn > 0.0f) {
                 orb.respawn -= dt;
@@ -237,8 +245,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         graphics.SetLight({ playerX, 0.5f, playerZ }, lightRadius);
 
         graphics.SetView(DirectX::XMMatrixLookAtLH(
-            DirectX::XMVectorSet(playerX, 3.5f, playerZ-5.0f, 0.0f),
-            DirectX::XMVectorSet(playerX, 0.0f, playerZ, 0.0f),
+            DirectX::XMVectorSet(cameraX, 3.5f, cameraZ -5.0f, 0.0f),
+            DirectX::XMVectorSet(cameraX, 0.0f, cameraZ, 0.0f),
             DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f)));
 
         graphics.BeginFrame(kClearColor);
