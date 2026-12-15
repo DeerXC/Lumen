@@ -12,11 +12,15 @@ public:
     void SetView(DirectX::FXMMATRIX view);
     void SetLight(const DirectX::XMFLOAT3& position, float radius);
     void BeginFrame(const float clearColor[4]);
-    void DrawCube(DirectX::FXMMATRIX world);
+    void DrawCube(DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color = { 0.8f, 0.8f, 0.8f });
+    void DrawSphere(DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color, float emissive);
     bool EndFrame();
 
 private:
     bool CreateCube(HWND hwnd);
+    bool CreateSphere(HWND hwnd);
+    void DrawMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, UINT indexCount,
+                  DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color, float emissive);
 
     Microsoft::WRL::ComPtr<ID3D11Device> m_device;
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> m_context;
@@ -38,4 +42,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_vertexBuffer;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_indexBuffer;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_constantBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_sphereVertexBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_sphereIndexBuffer;
+    UINT m_sphereIndexCount = 0;
 };

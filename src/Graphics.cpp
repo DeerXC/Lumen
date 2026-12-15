@@ -1,9 +1,11 @@
 #include "Graphics.h"
 
 #include <DirectXMath.h>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <iterator>
+#include <vector>
 
 #include "BasicPS.h"
 #include "BasicVS.h"
@@ -34,6 +36,8 @@ struct Transform
     DirectX::XMFLOAT4X4 world;
     DirectX::XMFLOAT3 lightPos;
     float lightRadius;
+    DirectX::XMFLOAT3 color;
+    float emissive;
 };
 
 }
@@ -112,7 +116,7 @@ bool Graphics::Initialize(HWND hwnd, int width, int height)
     m_viewport.Height = static_cast<float>(height);
     m_viewport.MaxDepth = 1.0f;
 
-    return CreateCube(hwnd);
+    return CreateCube(hwnd) && CreateSphere(hwnd);
 }
 
 bool Graphics::CreateCube(HWND hwnd)
@@ -222,6 +226,66 @@ bool Graphics::CreateCube(HWND hwnd)
     return true;
 }
 
+bool Graphics::CreateSphere(HWND hwnd)
+{
+    constexpr int kStacks = 12;
+    constexpr int kSlices = 16;
+    constexpr float kPi = 3.14159265f;
+
+    std::vector<Vertex> vertices;
+    for (int i = 0; i <= kStacks; ++i) {
+        const float phi = kPi * static_cast<float>(i) / kStacks;
+        for (int j = 0; j <= kSlices; ++j) {
+            const float theta = 2.0f * kPi * static_cast<float>(j) / kSlices;
+            const float nx = std::sin(phi) * std::cos(theta);
+            const float ny = std::cos(phi);
+            const float nz = std::sin(phi) * std::sin(theta);
+            vertices.push_back({ nx * 0.5f, ny * 0.5f, nz * 0.5f, nx, ny, nz });
+        }
+    }
+
+    std::vector<uint16_t> indices;
+    for (int i = 0; i < kStacks; ++i) {
+        for (int j = 0; j < kSlices; ++j) {
+            const uint16_t a = static_cast<uint16_t>(i * (kSlices + 1) + j);
+            const uint16_t b = static_cast<uint16_t>(a + 1);
+            const uint16_t c = static_cast<uint16_t>(a + kSlices + 1);
+            const uint16_t d = static_cast<uint16_t>(c + 1);
+            indices.insert(indices.end(), { a, b, c, b, d, c });
+        }
+    }
+    m_sphereIndexCount = static_cast<UINT>(indices.size());
+
+    D3D11_BUFFER_DESC vbDesc{};
+    vbDesc.ByteWidth = static_cast<UINT>(vertices.size() * sizeof(Vertex));
+    vbDesc.Usage = D3D11_USAGE_IMMUTABLE;
+    vbDesc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+
+    D3D11_SUBRESOURCE_DATA vbData{};
+    vbData.pSysMem = vertices.data();
+
+    HRESULT hr = m_device->CreateBuffer(&vbDesc, &vbData, &m_sphereVertexBuffer);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreateBuffer (sphere vertex)", hr);
+        return false;
+    }
+
+    D3D11_BUFFER_DESC ibDesc{};
+    ibDesc.ByteWidth = static_cast<UINT>(indices.size() * sizeof(uint16_t));
+    ibDesc.Usage = D3D11_USAGE_IMMUTABLE;
+    ibDesc.BindFlags = D3D11_BIND_INDEX_BUFFER;
+
+    D3D11_SUBRESOURCE_DATA ibData{};
+    ibData.pSysMem = indices.data();
+
+    hr = m_device->CreateBuffer(&ibDesc, &ibData, &m_sphereIndexBuffer);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreateBuffer (sphere index)", hr);
+        return false;
+    }
+    return true;
+}
+
 void Graphics::SetView(DirectX::FXMMATRIX view)
 {
     DirectX::XMStoreFloat4x4(&m_view, view);
@@ -240,7 +304,18 @@ void Graphics::BeginFrame(const float clearColor[4])
     m_context->ClearDepthStencilView(m_dsv.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
 }
 
-void Graphics::DrawCube(DirectX::FXMMATRIX world)
+void Graphics::DrawCube(DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color)
+{
+    DrawMesh(m_vertexBuffer.Get(), m_indexBuffer.Get(), 36, world, color, 0.0f);
+}
+
+void Graphics::DrawSphere(DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color, float emissive)
+{
+    DrawMesh(m_sphereVertexBuffer.Get(), m_sphereIndexBuffer.Get(), m_sphereIndexCount, world, color, emissive);
+}
+
+void Graphics::DrawMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, UINT indexCount,
+                        DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color, float emissive)
 {
     const DirectX::XMMATRIX projection = DirectX::XMMatrixPerspectiveFovLH(
         DirectX::XMConvertToRadians(60.0f), m_viewport.Width / m_viewport.Height, 0.1f, 100.0f);
@@ -251,6 +326,8 @@ void Graphics::DrawCube(DirectX::FXMMATRIX world)
     DirectX::XMStoreFloat4x4(&transform.world, DirectX::XMMatrixTranspose(world));
     transform.lightPos = m_lightPos;
     transform.lightRadius = m_lightRadius;
+    transform.color = color;
+    transform.emissive = emissive;
     m_context->UpdateSubresource(m_constantBuffer.Get(), 0, nullptr, &transform, 0, 0);
 
     const UINT stride = sizeof(Vertex);
@@ -258,14 +335,14 @@ void Graphics::DrawCube(DirectX::FXMMATRIX world)
 
     m_context->IASetInputLayout(m_inputLayout.Get());
     m_context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    m_context->IASetVertexBuffers(0, 1, m_vertexBuffer.GetAddressOf(), &stride, &offset);
+    m_context->IASetVertexBuffers(0, 1, &vertexBuffer, &stride, &offset);
     m_context->VSSetShader(m_vertexShader.Get(), nullptr, 0);
     m_context->VSSetConstantBuffers(0, 1, m_constantBuffer.GetAddressOf());
     m_context->RSSetViewports(1, &m_viewport);
     m_context->PSSetShader(m_pixelShader.Get(), nullptr, 0);
     m_context->PSSetConstantBuffers(0, 1, m_constantBuffer.GetAddressOf());
-    m_context->IASetIndexBuffer(m_indexBuffer.Get(), DXGI_FORMAT_R16_UINT, 0);
-    m_context->DrawIndexed(36, 0, 0);
+    m_context->IASetIndexBuffer(indexBuffer, DXGI_FORMAT_R16_UINT, 0);
+    m_context->DrawIndexed(indexCount, 0, 0);
 }
 
 bool Graphics::EndFrame()

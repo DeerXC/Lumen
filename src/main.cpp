@@ -6,12 +6,13 @@
 #include <cmath>
 #include <cstring>
 #include <iterator>
+#include <vector>
 
 namespace {
 
 constexpr int kWidth = 1280;
 constexpr int kHeight = 720;
-constexpr float kClearColor[4] = { 0.02f, 0.03f, 0.08f, 1.0f };
+constexpr float kClearColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 constexpr float kPlayerSpeed = 3.0f;
 constexpr float kPlayerSize = 0.6f;
 constexpr float kPlayerRadius = kPlayerSize * 0.5f;
@@ -31,6 +32,13 @@ constexpr const char* kLevel[] = {
     "#.........##.......#",
     "#.o..#....P...#..o.#",
     "####################",
+};
+
+struct Orb
+{
+    float x;
+    float z;
+    float respawn = 0.0f;
 };
 
 int LevelRows()
@@ -57,11 +65,39 @@ void FindPlayerStart(float& playerX, float& playerZ)
     }
 }
 
+std::vector<Orb> FindOrbs()
+{
+    std::vector<Orb> orbs;
+    const int rows = LevelRows();
+    for (int row = 0; row < rows; ++row) {
+        for (int col = 0; kLevel[row][col] != '\0'; ++col) {
+            if (kLevel[row][col] == 'o') {
+                orbs.push_back({ static_cast<float>(col), static_cast<float>(rows - 1 - row) });
+            }
+        }
+    }
+    return orbs;
+}
+
+void DrawOrbs(Graphics& graphics, const std::vector<Orb>& orbs)
+{
+    for (const Orb& orb : orbs) {
+        if (orb.respawn > 0.0f) {
+            continue;
+        }
+        graphics.DrawSphere(DirectX::XMMatrixScaling(0.3f, 0.3f, 0.3f) *
+                                DirectX::XMMatrixTranslation(orb.x, 0.0f, orb.z),
+                            { 1.0f, 0.75f, 0.3f }, 1.0f);
+    }
+}
+
+constexpr float kFloorMargin = 8.0f;
+
 void DrawFloor(Graphics& graphics)
 {
     const float cols = static_cast<float>(LevelCols());
     const float rows = static_cast<float>(LevelRows());
-    graphics.DrawCube(DirectX::XMMatrixScaling(cols, 0.1f, rows) *
+    graphics.DrawCube(DirectX::XMMatrixScaling(cols + kFloorMargin * 2, 0.1f, rows + kFloorMargin * 2) *
                       DirectX::XMMatrixTranslation((cols - 1.0f) * 0.5f, -0.55f, (rows - 1.0f) * 0.5f));
 }
 
@@ -77,6 +113,19 @@ void DrawLevel(Graphics& graphics)
             }
         }
     }
+}
+
+constexpr float kOrbRadius = 0.15f;
+constexpr float kOrbCandle = 10.0f;
+constexpr float kOrbRespawnTime = 8.0f;
+
+bool IsTouchingOrb(const Orb& orb, float playerX, float playerZ)
+{
+    const float dx = playerX - orb.x;
+    const float dz = playerZ - orb.z;
+    const float reach = kPlayerRadius + kOrbRadius;
+    const float distSq = dx * dx + dz * dz;
+    return (distSq < reach * reach);
 }
 
 void PushOutOfWall(float& playerX, float& playerZ, float wallX, float wallZ)
@@ -130,6 +179,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     float playerX = 1.0f;
     float playerZ = 1.0f;
     FindPlayerStart(playerX, playerZ);
+    std::vector<Orb> orbs = FindOrbs();
     float candle = 30.0f;
 
     while (window.ProcessMessages()) {
@@ -156,6 +206,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
 
         CollideWithLevel(playerX, playerZ);
 
+        for (Orb& orb : orbs) {
+            if (orb.respawn > 0.0f) {
+                orb.respawn -= dt;
+                continue;
+            }
+            if (IsTouchingOrb(orb, playerX, playerZ)) {
+                orb.respawn = kOrbRespawnTime;
+                candle += kOrbCandle;
+            }
+        }
+
         float lightRadius = 0.0f;
         if (candle >= 40.0f) {
             lightRadius = 5.0f;
@@ -175,6 +236,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         graphics.BeginFrame(kClearColor);
         DrawLevel(graphics);
         DrawFloor(graphics);
+        DrawOrbs(graphics, orbs);
         graphics.DrawCube(DirectX::XMMatrixScaling(kPlayerSize, kPlayerSize, kPlayerSize) *
                           DirectX::XMMatrixTranslation(playerX, -0.5f + kPlayerSize * 0.5f, playerZ));
         if (!graphics.EndFrame()) {

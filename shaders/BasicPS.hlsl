@@ -4,6 +4,8 @@ cbuffer Transform : register(b0)
     float4x4 world;
     float3 lightPos;
     float lightRadius;
+    float3 color;
+    float emissive;
 };
 
 struct VSOut
@@ -23,8 +25,10 @@ float4 PSMain(VSOut i) : SV_TARGET
     float diffuse = max(0.0f, dot(n, toLight));
     float attenuation = max(0.0f, 1.0f - dist / lightRadius);
 
+    float visibility = max(0.0f, 1.0f - dist / 8.0f);
+    
     float ambient = 0.15f;
 
-    float3 baseColor = float3(0.8f, 0.8f, 0.8f);
-    return float4(baseColor * (diffuse * attenuation + ambient), 1.0f);
+    float3 baseColor = color;
+    return float4(baseColor * (diffuse * attenuation + ambient * visibility + emissive * visibility), 1.0f);
 }

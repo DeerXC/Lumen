@@ -4,6 +4,8 @@ cbuffer Transform : register(b0)
     float4x4 world;
     float3 lightPos;
     float lightRadius;
+    float3 color;
+    float emissive;
 };
 
 struct VSOut
