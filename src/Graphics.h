@@ -10,6 +10,7 @@ public:
     bool Initialize(HWND hwnd, int width, int height);
 
     void SetView(DirectX::FXMMATRIX view);
+    void SetLight(const DirectX::XMFLOAT3& position, float radius);
     void BeginFrame(const float clearColor[4]);
     void DrawCube(DirectX::FXMMATRIX world);
     bool EndFrame();
@@ -28,6 +29,8 @@ private:
                                 0.0f, 1.0f, 0.0f, 0.0f,
                                 0.0f, 0.0f, 1.0f, 0.0f,
                                 0.0f, 0.0f, 0.0f, 1.0f };
+    DirectX::XMFLOAT3 m_lightPos{ 1.0f, 0.5f, 1.0f };
+    float m_lightRadius = 4.0f;
 
     Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader;
     Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pixelShader;

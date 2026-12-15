@@ -28,6 +28,14 @@ struct Vertex
     float nx, ny, nz;
 };
 
+struct Transform
+{
+    DirectX::XMFLOAT4X4 worldViewProj;
+    DirectX::XMFLOAT4X4 world;
+    DirectX::XMFLOAT3 lightPos;
+    float lightRadius;
+};
+
 }
 
 bool Graphics::Initialize(HWND hwnd, int width, int height)
@@ -202,7 +210,7 @@ bool Graphics::CreateCube(HWND hwnd)
     }
 
     D3D11_BUFFER_DESC cbDesc{};
-    cbDesc.ByteWidth = sizeof(DirectX::XMMATRIX);
+    cbDesc.ByteWidth = sizeof(Transform);
     cbDesc.Usage = D3D11_USAGE_DEFAULT;
     cbDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
 
@@ -219,6 +227,12 @@ void Graphics::SetView(DirectX::FXMMATRIX view)
     DirectX::XMStoreFloat4x4(&m_view, view);
 }
 
+void Graphics::SetLight(const DirectX::XMFLOAT3& position, float radius)
+{
+    m_lightPos = position;
+    m_lightRadius = radius;
+}
+
 void Graphics::BeginFrame(const float clearColor[4])
 {
     m_context->OMSetRenderTargets(1, m_rtv.GetAddressOf(), m_dsv.Get());
@@ -231,7 +245,12 @@ void Graphics::DrawCube(DirectX::FXMMATRIX world)
     const DirectX::XMMATRIX projection = DirectX::XMMatrixPerspectiveFovLH(
         DirectX::XMConvertToRadians(60.0f), m_viewport.Width / m_viewport.Height, 0.1f, 100.0f);
     const DirectX::XMMATRIX view = DirectX::XMLoadFloat4x4(&m_view);
-    const DirectX::XMMATRIX transform = DirectX::XMMatrixTranspose(world * view * projection);
+    Transform transform{};
+    DirectX::XMStoreFloat4x4(&transform.worldViewProj,
+                             DirectX::XMMatrixTranspose(world * view * projection));
+    DirectX::XMStoreFloat4x4(&transform.world, DirectX::XMMatrixTranspose(world));
+    transform.lightPos = m_lightPos;
+    transform.lightRadius = m_lightRadius;
     m_context->UpdateSubresource(m_constantBuffer.Get(), 0, nullptr, &transform, 0, 0);
 
     const UINT stride = sizeof(Vertex);
@@ -244,6 +263,7 @@ void Graphics::DrawCube(DirectX::FXMMATRIX world)
     m_context->VSSetConstantBuffers(0, 1, m_constantBuffer.GetAddressOf());
     m_context->RSSetViewports(1, &m_viewport);
     m_context->PSSetShader(m_pixelShader.Get(), nullptr, 0);
+    m_context->PSSetConstantBuffers(0, 1, m_constantBuffer.GetAddressOf());
     m_context->IASetIndexBuffer(m_indexBuffer.Get(), DXGI_FORMAT_R16_UINT, 0);
     m_context->DrawIndexed(36, 0, 0);
 }

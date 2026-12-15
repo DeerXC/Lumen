@@ -110,6 +110,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
 
         CollideWithLevel(playerX, playerZ);
 
+        graphics.SetLight({ playerX, 0.5f, playerZ }, 4.0f);
+
         graphics.SetView(DirectX::XMMatrixLookAtLH(
             DirectX::XMVectorSet(playerX, 8.0f, playerZ-7.5f, 0.0f),
             DirectX::XMVectorSet(playerX, 0.0f, playerZ, 0.0f),
