@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <iterator>
 
 namespace {
@@ -16,17 +17,57 @@ constexpr float kPlayerSize = 0.6f;
 constexpr float kPlayerRadius = kPlayerSize * 0.5f;
 
 constexpr const char* kLevel[] = {
-    "##########",
-    "#........#",
-    "#..##....#",
-    "#..#.....#",
-    "#........#",
-    "##########",
+    "####################",
+    "#....#........#....#",
+    "#.o..#...o....#..o.#",
+    "#.........##.......#",
+    "#....#...##...#....#",
+    "##.###........###.##",
+    "#......#....#......#",
+    "#..o...#.##.#...o..#",
+    "#......#....#......#",
+    "##.###........###.##",
+    "#....#...##...#....#",
+    "#.........##.......#",
+    "#.o..#....P...#..o.#",
+    "####################",
 };
+
+int LevelRows()
+{
+    return static_cast<int>(std::size(kLevel));
+}
+
+int LevelCols()
+{
+    return static_cast<int>(std::strlen(kLevel[0]));
+}
+
+void FindPlayerStart(float& playerX, float& playerZ)
+{
+    const int rows = LevelRows();
+    for (int row = 0; row < rows; ++row) {
+        for (int col = 0; kLevel[row][col] != '\0'; ++col) {
+            if (kLevel[row][col] == 'P') {
+                playerX = static_cast<float>(col);
+                playerZ = static_cast<float>(rows - 1 - row);
+                return;
+            }
+        }
+    }
+}
+
+void DrawFloor(Graphics& graphics)
+{
+    const float cols = static_cast<float>(LevelCols());
+    const float rows = static_cast<float>(LevelRows());
+    graphics.DrawCube(DirectX::XMMatrixScaling(cols, 0.1f, rows) *
+                      DirectX::XMMatrixTranslation((cols - 1.0f) * 0.5f, -0.55f, (rows - 1.0f) * 0.5f));
+}
 
 void DrawLevel(Graphics& graphics)
 {
-    const int rows = static_cast<int>(std::size(kLevel));
+    const int rows = LevelRows();
     for (int row = 0; row < rows; ++row) {
         for (int col = 0; kLevel[row][col] != '\0'; ++col) {
             if (kLevel[row][col] == '#') {
@@ -59,7 +100,7 @@ void PushOutOfWall(float& playerX, float& playerZ, float wallX, float wallZ)
 
 void CollideWithLevel(float& playerX, float& playerZ)
 {
-    const int rows = static_cast<int>(std::size(kLevel));
+    const int rows = LevelRows();
     for (int row = 0; row < rows; ++row) {
         for (int col = 0; kLevel[row][col] != '\0'; ++col) {
             if (kLevel[row][col] == '#') {
@@ -88,6 +129,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     Timer timer;
     float playerX = 1.0f;
     float playerZ = 1.0f;
+    FindPlayerStart(playerX, playerZ);
     float candle = 30.0f;
 
     while (window.ProcessMessages()) {
@@ -132,7 +174,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
 
         graphics.BeginFrame(kClearColor);
         DrawLevel(graphics);
-        graphics.DrawCube(DirectX::XMMatrixScaling(10.0f, 0.1f, 6.0f) * DirectX::XMMatrixTranslation(4.5f, -0.55f, 2.5f));
+        DrawFloor(graphics);
         graphics.DrawCube(DirectX::XMMatrixScaling(kPlayerSize, kPlayerSize, kPlayerSize) *
                           DirectX::XMMatrixTranslation(playerX, -0.5f + kPlayerSize * 0.5f, playerZ));
         if (!graphics.EndFrame()) {
