@@ -88,6 +88,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     Timer timer;
     float playerX = 1.0f;
     float playerZ = 1.0f;
+    float candle = 30.0f;
 
     while (window.ProcessMessages()) {
         const float dt = timer.Tick();
@@ -108,9 +109,21 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             playerX += kPlayerSpeed * dt;
         }
 
+        candle -= dt;
+        candle = std::max(0.0f, candle);
+
         CollideWithLevel(playerX, playerZ);
 
-        graphics.SetLight({ playerX, 0.5f, playerZ }, 4.0f);
+        float lightRadius = 0.0f;
+        if (candle >= 40.0f) {
+            lightRadius = 5.0f;
+        } else if (candle >= 15.0f) {
+            lightRadius = 3.5f;
+        } else if (candle > 0.0f) {
+            lightRadius = 2.0f;
+        }
+
+        graphics.SetLight({ playerX, 0.5f, playerZ }, lightRadius);
 
         graphics.SetView(DirectX::XMMatrixLookAtLH(
             DirectX::XMVectorSet(playerX, 8.0f, playerZ-7.5f, 0.0f),
