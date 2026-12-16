@@ -39,7 +39,8 @@ struct Transform
     float emissive;
     PointLight lights[Graphics::kMaxLights];
     int lightCount;
-    float padding[3];
+    float time;
+    float padding[2];
 };
 
 static_assert(sizeof(Transform) % 16 == 0);
@@ -295,6 +296,11 @@ void Graphics::SetView(DirectX::FXMMATRIX view)
     DirectX::XMStoreFloat4x4(&m_view, view);
 }
 
+void Graphics::SetTime(float time)
+{
+    m_time = time;
+}
+
 void Graphics::SetLights(const std::vector<PointLight>& lights)
 {
     m_lightCount = std::min(static_cast<int>(lights.size()), kMaxLights);
@@ -334,6 +340,7 @@ void Graphics::DrawMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, U
         transform.lights[i] = m_lights[i];
     }
     transform.lightCount = m_lightCount;
+    transform.time = m_time;
     transform.color = color;
     transform.emissive = emissive;
     m_context->UpdateSubresource(m_constantBuffer.Get(), 0, nullptr, &transform, 0, 0);

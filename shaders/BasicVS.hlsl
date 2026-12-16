@@ -2,6 +2,8 @@ struct Light
 {
     float3 position;
     float radius;
+    float3 color;
+    float intensity;
 };
 
 cbuffer Transform : register(b0)
@@ -12,6 +14,7 @@ cbuffer Transform : register(b0)
     float emissive;
     Light lights[16];
     int lightCount;
+    float time;
 };
 
 struct VSOut

@@ -2,6 +2,8 @@ struct Light
 {
     float3 position;
     float radius;
+    float3 color;
+    float intensity;
 };
 
 cbuffer Transform : register(b0)
@@ -12,6 +14,7 @@ cbuffer Transform : register(b0)
     float emissive;
     Light lights[16];
     int lightCount;
+    float time;
 };
 
 struct VSOut
@@ -25,7 +28,7 @@ float4 PSMain(VSOut i) : SV_TARGET
 {
     float3 n = normalize(i.normal);
 
-    float lit = 0.0f;
+    float3 lit = float3(0.0f, 0.0f, 0.0f);
     for (int k = 0; k < lightCount; ++k){
         float3 toLight = lights[k].position - i.worldPos;
         float dist = length(toLight);
@@ -33,7 +36,7 @@ float4 PSMain(VSOut i) : SV_TARGET
 
         float diffuse = max(0.0f, dot(n, toLight));
         float attenuation = max(0.0f, 1.0f - dist / lights[k].radius);
-        lit += diffuse * attenuation;
+        lit += diffuse * attenuation * lights[k].color * lights[k].intensity;
     }
 
     float3 toCandle = lights[0].position - i.worldPos;
@@ -45,5 +48,6 @@ float4 PSMain(VSOut i) : SV_TARGET
     float ambient = 0.15f;
 
     float3 baseColor = color;
-    return float4(baseColor * (lit + ambient * visibility + emissive * visibility), 1.0f);
+
+    return float4(baseColor * (lit + ambient * visibility + visibility * emissive), 1.0f);
 }

@@ -13,6 +13,8 @@ namespace {
 constexpr int kWidth = 1280;
 constexpr int kHeight = 720;
 constexpr float kClearColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+constexpr DirectX::XMFLOAT3 kCandleColor = { 1.0f, 0.85f, 0.6f };
+constexpr DirectX::XMFLOAT3 kOrbColor = { 1.0f, 0.75f, 0.3f };
 constexpr float kPlayerSpeed = 3.0f;
 constexpr float kCameraFollow = 5.0f;
 constexpr float kPlayerSize = 0.6f;
@@ -80,7 +82,7 @@ std::vector<Orb> FindOrbs()
     return orbs;
 }
 
-void DrawOrbs(Graphics& graphics, const std::vector<Orb>& orbs)
+void DrawOrbs(Graphics& graphics, const std::vector<Orb>& orbs, float pulse)
 {
     for (const Orb& orb : orbs) {
         if (orb.respawn > 0.0f) {
@@ -88,7 +90,7 @@ void DrawOrbs(Graphics& graphics, const std::vector<Orb>& orbs)
         }
         graphics.DrawSphere(DirectX::XMMatrixScaling(0.3f, 0.3f, 0.3f) *
                                 DirectX::XMMatrixTranslation(orb.x, 0.0f, orb.z),
-                            { 1.0f, 0.75f, 0.3f }, 1.0f);
+                            kOrbColor, pulse);
     }
 }
 
@@ -120,6 +122,7 @@ constexpr float kOrbRadius = 0.15f;
 constexpr float kOrbCandle = 10.0f;
 constexpr float kOrbRespawnTime = 8.0f;
 constexpr float kOrbLightRadius = 1.5f;
+constexpr float kPulseSpeed = 3.0f;
 
 bool IsTouchingOrb(const Orb& orb, float playerX, float playerZ)
 {
@@ -186,9 +189,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
 
     std::vector<Orb> orbs = FindOrbs();
     float candle = 30.0f;
+    float totalTime = 0.0f;
 
     while (window.ProcessMessages()) {
         const float dt = std::min(timer.Tick(), 0.1f);
+        totalTime += dt;
 
         float moveX = 0.0f;
         float moveZ = 0.0f;
@@ -243,15 +248,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             lightRadius = 2.0f;
         }
 
+        const float orbPulse = std::sin(totalTime * kPulseSpeed) * 0.5f + 0.5f;
+
         std::vector<PointLight> lights;
-        lights.push_back({ { playerX, 0.5f, playerZ }, lightRadius });
+        lights.push_back({ { playerX, 0.5f, playerZ }, lightRadius, kCandleColor, 1.0f });
         for (const Orb& orb : orbs) {
             if (orb.respawn > 0.0f) {
                 continue;
             }
-            lights.push_back({ { orb.x, 0.0f, orb.z }, kOrbLightRadius });
+            lights.push_back({ { orb.x, 0.0f, orb.z }, kOrbLightRadius, kOrbColor, orbPulse });
         }
         graphics.SetLights(lights);
+        graphics.SetTime(totalTime);
 
         graphics.SetView(DirectX::XMMatrixLookAtLH(
             DirectX::XMVectorSet(cameraX, 3.5f, cameraZ -5.0f, 0.0f),
@@ -261,7 +269,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         graphics.BeginFrame(kClearColor);
         DrawLevel(graphics);
         DrawFloor(graphics);
-        DrawOrbs(graphics, orbs);
+        DrawOrbs(graphics, orbs, orbPulse);
         graphics.DrawCube(DirectX::XMMatrixScaling(kPlayerSize, kPlayerSize, kPlayerSize) *
                           DirectX::XMMatrixTranslation(playerX, -0.5f + kPlayerSize * 0.5f, playerZ));
         if (!graphics.EndFrame()) {
