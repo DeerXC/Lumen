@@ -1,16 +1,26 @@
 #pragma once
 
 #include <DirectXMath.h>
+#include <array>
+#include <vector>
 #include <d3d11.h>
 #include <wrl/client.h>
+
+struct PointLight
+{
+    DirectX::XMFLOAT3 position;
+    float radius;
+};
 
 class Graphics
 {
 public:
+    static constexpr int kMaxLights = 16;
+
     bool Initialize(HWND hwnd, int width, int height);
 
     void SetView(DirectX::FXMMATRIX view);
-    void SetLight(const DirectX::XMFLOAT3& position, float radius);
+    void SetLights(const std::vector<PointLight>& lights);
     void BeginFrame(const float clearColor[4]);
     void DrawCube(DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color = { 0.8f, 0.8f, 0.8f });
     void DrawSphere(DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color, float emissive);
@@ -33,8 +43,8 @@ private:
                                 0.0f, 1.0f, 0.0f, 0.0f,
                                 0.0f, 0.0f, 1.0f, 0.0f,
                                 0.0f, 0.0f, 0.0f, 1.0f };
-    DirectX::XMFLOAT3 m_lightPos{ 1.0f, 0.5f, 1.0f };
-    float m_lightRadius = 4.0f;
+    std::array<PointLight, kMaxLights> m_lights{};
+    int m_lightCount = 0;
 
     Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader;
     Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pixelShader;

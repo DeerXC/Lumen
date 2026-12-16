@@ -119,6 +119,7 @@ void DrawLevel(Graphics& graphics)
 constexpr float kOrbRadius = 0.15f;
 constexpr float kOrbCandle = 10.0f;
 constexpr float kOrbRespawnTime = 8.0f;
+constexpr float kOrbLightRadius = 1.5f;
 
 bool IsTouchingOrb(const Orb& orb, float playerX, float playerZ)
 {
@@ -242,7 +243,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             lightRadius = 2.0f;
         }
 
-        graphics.SetLight({ playerX, 0.5f, playerZ }, lightRadius);
+        std::vector<PointLight> lights;
+        lights.push_back({ { playerX, 0.5f, playerZ }, lightRadius });
+        for (const Orb& orb : orbs) {
+            if (orb.respawn > 0.0f) {
+                continue;
+            }
+            lights.push_back({ { orb.x, 0.0f, orb.z }, kOrbLightRadius });
+        }
+        graphics.SetLights(lights);
 
         graphics.SetView(DirectX::XMMatrixLookAtLH(
             DirectX::XMVectorSet(cameraX, 3.5f, cameraZ -5.0f, 0.0f),

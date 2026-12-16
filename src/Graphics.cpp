@@ -1,6 +1,7 @@
 #include "Graphics.h"
 
 #include <DirectXMath.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -34,11 +35,14 @@ struct Transform
 {
     DirectX::XMFLOAT4X4 worldViewProj;
     DirectX::XMFLOAT4X4 world;
-    DirectX::XMFLOAT3 lightPos;
-    float lightRadius;
     DirectX::XMFLOAT3 color;
     float emissive;
+    PointLight lights[Graphics::kMaxLights];
+    int lightCount;
+    float padding[3];
 };
+
+static_assert(sizeof(Transform) % 16 == 0);
 
 }
 
@@ -291,10 +295,12 @@ void Graphics::SetView(DirectX::FXMMATRIX view)
     DirectX::XMStoreFloat4x4(&m_view, view);
 }
 
-void Graphics::SetLight(const DirectX::XMFLOAT3& position, float radius)
+void Graphics::SetLights(const std::vector<PointLight>& lights)
 {
-    m_lightPos = position;
-    m_lightRadius = radius;
+    m_lightCount = std::min(static_cast<int>(lights.size()), kMaxLights);
+    for (int i = 0; i < m_lightCount; ++i) {
+        m_lights[i] = lights[i];
+    }
 }
 
 void Graphics::BeginFrame(const float clearColor[4])
@@ -324,8 +330,10 @@ void Graphics::DrawMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, U
     DirectX::XMStoreFloat4x4(&transform.worldViewProj,
                              DirectX::XMMatrixTranspose(world * view * projection));
     DirectX::XMStoreFloat4x4(&transform.world, DirectX::XMMatrixTranspose(world));
-    transform.lightPos = m_lightPos;
-    transform.lightRadius = m_lightRadius;
+    for (int i = 0; i < m_lightCount; ++i) {
+        transform.lights[i] = m_lights[i];
+    }
+    transform.lightCount = m_lightCount;
     transform.color = color;
     transform.emissive = emissive;
     m_context->UpdateSubresource(m_constantBuffer.Get(), 0, nullptr, &transform, 0, 0);

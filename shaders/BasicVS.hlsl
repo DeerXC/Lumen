@@ -1,11 +1,17 @@
+struct Light
+{
+    float3 position;
+    float radius;
+};
+
 cbuffer Transform : register(b0)
 {
     float4x4 worldViewProj;
     float4x4 world;
-    float3 lightPos;
-    float lightRadius;
     float3 color;
     float emissive;
+    Light lights[16];
+    int lightCount;
 };
 
 struct VSOut
