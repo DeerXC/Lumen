@@ -15,14 +15,18 @@ constexpr int kHeight = 720;
 constexpr float kClearColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 constexpr DirectX::XMFLOAT3 kCandleColor = { 1.0f, 0.85f, 0.6f };
 constexpr DirectX::XMFLOAT3 kOrbColor = { 1.0f, 0.75f, 0.3f };
+constexpr DirectX::XMFLOAT3 kEnemyColor = { 0.8f, 0.1f, 0.1f };
 constexpr float kPlayerSpeed = 3.0f;
+constexpr float kEnemySpeed = 2.0f;
+constexpr float kEnemyPerceive = 6.0f;
+constexpr float kStartCandle = 30.0f;
 constexpr float kCameraFollow = 5.0f;
 constexpr float kPlayerSize = 0.6f;
 constexpr float kPlayerRadius = kPlayerSize * 0.5f;
 
 constexpr const char* kLevel[] = {
     "####################",
-    "#....#........#....#",
+    "#....#....E...#....#",
     "#.o..#...o....#..o.#",
     "#.........##.......#",
     "#....#...##...#....#",
@@ -54,14 +58,14 @@ int LevelCols()
     return static_cast<int>(std::strlen(kLevel[0]));
 }
 
-void FindPlayerStart(float& playerX, float& playerZ)
+void FindStart(char tile, float& x, float& z)
 {
     const int rows = LevelRows();
     for (int row = 0; row < rows; ++row) {
         for (int col = 0; kLevel[row][col] != '\0'; ++col) {
-            if (kLevel[row][col] == 'P') {
-                playerX = static_cast<float>(col);
-                playerZ = static_cast<float>(rows - 1 - row);
+            if (kLevel[row][col] == tile) {
+                x = static_cast<float>(col);
+                z = static_cast<float>(rows - 1 - row);
                 return;
             }
         }
@@ -183,12 +187,16 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     Timer timer;
     float playerX = 1.0f;
     float playerZ = 1.0f;
-    FindPlayerStart(playerX, playerZ);
+    FindStart('P', playerX, playerZ);
     float cameraX = playerX;
     float cameraZ = playerZ;
 
+    float enemyX = 1.0f;
+    float enemyZ = 1.0f;
+    FindStart('E', enemyX, enemyZ);
+
     std::vector<Orb> orbs = FindOrbs();
-    float candle = 30.0f;
+    float candle = kStartCandle;
     float totalTime = 0.0f;
 
     while (window.ProcessMessages()) {
@@ -223,6 +231,27 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         candle = std::max(0.0f, candle);
 
         CollideWithLevel(playerX, playerZ);
+
+        float toPlayerX = playerX - enemyX;
+        float toPlayerZ = playerZ - enemyZ;
+        const float toPlayerLength = std::sqrt(toPlayerX * toPlayerX + toPlayerZ * toPlayerZ);
+        if (toPlayerLength > 0) {
+            toPlayerX /= toPlayerLength;
+            toPlayerZ /= toPlayerLength;
+        }
+        if (toPlayerLength < kEnemyPerceive) {
+            enemyX += toPlayerX * kEnemySpeed * dt;
+            enemyZ += toPlayerZ * kEnemySpeed * dt;
+        }
+
+        CollideWithLevel(enemyX, enemyZ);
+
+        if (toPlayerLength < kPlayerRadius + kPlayerRadius) {
+            FindStart('P', playerX, playerZ);
+            FindStart('E', enemyX, enemyZ);
+            orbs = FindOrbs();
+            candle = kStartCandle;
+        }
 
         const float t = kCameraFollow * dt;
         cameraX = cameraX + (playerX - cameraX) * t;
@@ -272,6 +301,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         DrawOrbs(graphics, orbs, orbPulse);
         graphics.DrawCube(DirectX::XMMatrixScaling(kPlayerSize, kPlayerSize, kPlayerSize) *
                           DirectX::XMMatrixTranslation(playerX, -0.5f + kPlayerSize * 0.5f, playerZ));
+        graphics.DrawCube(DirectX::XMMatrixScaling(kPlayerSize, kPlayerSize, kPlayerSize) *
+                          DirectX::XMMatrixTranslation(enemyX, -0.5f + kPlayerSize * 0.5f, enemyZ),
+                          kEnemyColor, 0.0f);
         if (!graphics.EndFrame()) {
             return 1;
         }

@@ -25,7 +25,8 @@ public:
     void SetLights(const std::vector<PointLight>& lights);
     void SetTime(float time);
     void BeginFrame(const float clearColor[4]);
-    void DrawCube(DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color = { 0.8f, 0.8f, 0.8f });
+    void DrawCube(DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color = { 0.8f, 0.8f, 0.8f },
+                  float ambientScale = 1.0f);
     void DrawSphere(DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color, float emissive);
     bool EndFrame();
 
@@ -33,7 +34,8 @@ private:
     bool CreateCube(HWND hwnd);
     bool CreateSphere(HWND hwnd);
     void DrawMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, UINT indexCount,
-                  DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color, float emissive);
+                  DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color, float emissive,
+                  float ambientScale);
 
     Microsoft::WRL::ComPtr<ID3D11Device> m_device;
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> m_context;

@@ -15,6 +15,7 @@ cbuffer Transform : register(b0)
     Light lights[16];
     int lightCount;
     float time;
+    float ambientScale;
 };
 
 struct VSOut

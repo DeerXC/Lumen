@@ -40,7 +40,8 @@ struct Transform
     PointLight lights[Graphics::kMaxLights];
     int lightCount;
     float time;
-    float padding[2];
+    float ambientScale;
+    float padding;
 };
 
 static_assert(sizeof(Transform) % 16 == 0);
@@ -316,18 +317,19 @@ void Graphics::BeginFrame(const float clearColor[4])
     m_context->ClearDepthStencilView(m_dsv.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
 }
 
-void Graphics::DrawCube(DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color)
+void Graphics::DrawCube(DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color, float ambientScale)
 {
-    DrawMesh(m_vertexBuffer.Get(), m_indexBuffer.Get(), 36, world, color, 0.0f);
+    DrawMesh(m_vertexBuffer.Get(), m_indexBuffer.Get(), 36, world, color, 0.0f, ambientScale);
 }
 
 void Graphics::DrawSphere(DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color, float emissive)
 {
-    DrawMesh(m_sphereVertexBuffer.Get(), m_sphereIndexBuffer.Get(), m_sphereIndexCount, world, color, emissive);
+    DrawMesh(m_sphereVertexBuffer.Get(), m_sphereIndexBuffer.Get(), m_sphereIndexCount, world, color, emissive, 1.0f);
 }
 
 void Graphics::DrawMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, UINT indexCount,
-                        DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color, float emissive)
+                        DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color, float emissive,
+                        float ambientScale)
 {
     const DirectX::XMMATRIX projection = DirectX::XMMatrixPerspectiveFovLH(
         DirectX::XMConvertToRadians(60.0f), m_viewport.Width / m_viewport.Height, 0.1f, 100.0f);
@@ -343,6 +345,7 @@ void Graphics::DrawMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, U
     transform.time = m_time;
     transform.color = color;
     transform.emissive = emissive;
+    transform.ambientScale = ambientScale;
     m_context->UpdateSubresource(m_constantBuffer.Get(), 0, nullptr, &transform, 0, 0);
 
     const UINT stride = sizeof(Vertex);
