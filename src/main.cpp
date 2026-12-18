@@ -1,11 +1,11 @@
+#include "Enemy.h"
 #include "Graphics.h"
+#include "Level.h"
 #include "Timer.h"
 #include "Window.h"
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
-#include <iterator>
 #include <vector>
 
 namespace {
@@ -15,31 +15,11 @@ constexpr int kHeight = 720;
 constexpr float kClearColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 constexpr DirectX::XMFLOAT3 kCandleColor = { 1.0f, 0.85f, 0.6f };
 constexpr DirectX::XMFLOAT3 kOrbColor = { 1.0f, 0.75f, 0.3f };
-constexpr DirectX::XMFLOAT3 kEnemyColor = { 0.8f, 0.1f, 0.1f };
 constexpr float kPlayerSpeed = 3.0f;
-constexpr float kEnemySpeed = 2.0f;
-constexpr float kEnemyPerceive = 6.0f;
 constexpr float kStartCandle = 30.0f;
 constexpr float kCameraFollow = 5.0f;
 constexpr float kPlayerSize = 0.6f;
 constexpr float kPlayerRadius = kPlayerSize * 0.5f;
-
-constexpr const char* kLevel[] = {
-    "####################",
-    "#....#....E...#....#",
-    "#.o..#...o....#..o.#",
-    "#.........##.......#",
-    "#....#...##...#....#",
-    "##.###........###.##",
-    "#......#....#......#",
-    "#..o...#.##.#...o..#",
-    "#......#....#......#",
-    "##.###........###.##",
-    "#....#...##...#....#",
-    "#.........##.......#",
-    "#.o..#....P...#..o.#",
-    "####################",
-};
 
 struct Orb
 {
@@ -48,37 +28,14 @@ struct Orb
     float respawn = 0.0f;
 };
 
-int LevelRows()
-{
-    return static_cast<int>(std::size(kLevel));
-}
-
-int LevelCols()
-{
-    return static_cast<int>(std::strlen(kLevel[0]));
-}
-
-void FindStart(char tile, float& x, float& z)
-{
-    const int rows = LevelRows();
-    for (int row = 0; row < rows; ++row) {
-        for (int col = 0; kLevel[row][col] != '\0'; ++col) {
-            if (kLevel[row][col] == tile) {
-                x = static_cast<float>(col);
-                z = static_cast<float>(rows - 1 - row);
-                return;
-            }
-        }
-    }
-}
-
 std::vector<Orb> FindOrbs()
 {
     std::vector<Orb> orbs;
     const int rows = LevelRows();
+    const int cols = LevelCols();
     for (int row = 0; row < rows; ++row) {
-        for (int col = 0; kLevel[row][col] != '\0'; ++col) {
-            if (kLevel[row][col] == 'o') {
+        for (int col = 0; col < cols; ++col) {
+            if (LevelTile(row, col) == 'o') {
                 orbs.push_back({ static_cast<float>(col), static_cast<float>(rows - 1 - row) });
             }
         }
@@ -111,9 +68,10 @@ void DrawFloor(Graphics& graphics)
 void DrawLevel(Graphics& graphics)
 {
     const int rows = LevelRows();
+    const int cols = LevelCols();
     for (int row = 0; row < rows; ++row) {
-        for (int col = 0; kLevel[row][col] != '\0'; ++col) {
-            if (kLevel[row][col] == '#') {
+        for (int col = 0; col < cols; ++col) {
+            if (LevelTile(row, col) == '#') {
                 const float x = static_cast<float>(col);
                 const float z = static_cast<float>(rows - 1 - row);
                 graphics.DrawCube(DirectX::XMMatrixTranslation(x, 0.0f, z));
@@ -135,37 +93,6 @@ bool IsTouchingOrb(const Orb& orb, float playerX, float playerZ)
     const float reach = kPlayerRadius + kOrbRadius;
     const float distSq = dx * dx + dz * dz;
     return (distSq < reach * reach);
-}
-
-void PushOutOfWall(float& playerX, float& playerZ, float wallX, float wallZ)
-{
-    const float closestX = std::clamp(playerX, wallX - 0.5f, wallX + 0.5f);
-    const float closestZ = std::clamp(playerZ, wallZ - 0.5f, wallZ + 0.5f);
-
-    const float dx = playerX - closestX;
-    const float dz = playerZ - closestZ;
-    const float distSq = dx * dx + dz * dz;
-
-    if (distSq >= kPlayerRadius * kPlayerRadius || distSq == 0.0f) {
-        return;
-    }
-
-    const float dist = std::sqrt(distSq);
-    const float push = (kPlayerRadius - dist) / dist;
-    playerX += dx * push;
-    playerZ += dz * push;
-}
-
-void CollideWithLevel(float& playerX, float& playerZ)
-{
-    const int rows = LevelRows();
-    for (int row = 0; row < rows; ++row) {
-        for (int col = 0; kLevel[row][col] != '\0'; ++col) {
-            if (kLevel[row][col] == '#') {
-                PushOutOfWall(playerX, playerZ, static_cast<float>(col), static_cast<float>(rows - 1 - row));
-            }
-        }
-    }
 }
 
 }
@@ -194,6 +121,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     float enemyX = 1.0f;
     float enemyZ = 1.0f;
     FindStart('E', enemyX, enemyZ);
+    Enemy enemy(enemyX, enemyZ);
 
     std::vector<Orb> orbs = FindOrbs();
     float candle = kStartCandle;
@@ -230,25 +158,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         candle -= dt;
         candle = std::max(0.0f, candle);
 
-        CollideWithLevel(playerX, playerZ);
+        CollideWithLevel(playerX, playerZ, kPlayerRadius);
 
-        float toPlayerX = playerX - enemyX;
-        float toPlayerZ = playerZ - enemyZ;
-        const float toPlayerLength = std::sqrt(toPlayerX * toPlayerX + toPlayerZ * toPlayerZ);
-        if (toPlayerLength > 0) {
-            toPlayerX /= toPlayerLength;
-            toPlayerZ /= toPlayerLength;
-        }
-        if (toPlayerLength < kEnemyPerceive) {
-            enemyX += toPlayerX * kEnemySpeed * dt;
-            enemyZ += toPlayerZ * kEnemySpeed * dt;
-        }
+        enemy.Update(playerX, playerZ, dt);
 
-        CollideWithLevel(enemyX, enemyZ);
-
-        if (toPlayerLength < kPlayerRadius + kPlayerRadius) {
+        if (enemy.IsTouching(playerX, playerZ, kPlayerRadius)) {
             FindStart('P', playerX, playerZ);
-            FindStart('E', enemyX, enemyZ);
+            enemy.Reset();
             orbs = FindOrbs();
             candle = kStartCandle;
         }
@@ -301,9 +217,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         DrawOrbs(graphics, orbs, orbPulse);
         graphics.DrawCube(DirectX::XMMatrixScaling(kPlayerSize, kPlayerSize, kPlayerSize) *
                           DirectX::XMMatrixTranslation(playerX, -0.5f + kPlayerSize * 0.5f, playerZ));
-        graphics.DrawCube(DirectX::XMMatrixScaling(kPlayerSize, kPlayerSize, kPlayerSize) *
-                          DirectX::XMMatrixTranslation(enemyX, -0.5f + kPlayerSize * 0.5f, enemyZ),
-                          kEnemyColor, 0.0f);
+        enemy.Draw(graphics);
         if (!graphics.EndFrame()) {
             return 1;
         }
