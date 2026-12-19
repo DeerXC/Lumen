@@ -224,16 +224,17 @@ void FindStart(char tile, float& x, float& z)
 
 void CollideWithLevel(float& x, float& z, float radius)
 {
-    for (int row = 0; row < levelRows; ++row) {
-        for (int col = 0; col < levelCols; ++col) {
-            if (IsWall(LevelTile(row, col))) {
-                PushOutOfWall(x, z, radius, static_cast<float>(col), static_cast<float>(levelRows - 1 - row));
+    const int row = RowFromZ(z);
+    const int col = ColFromX(x);
+    for (int r = row - 2; r <= row + 2; ++r) {
+        for (int c = col - 2; c <= col + 2; ++c) {
+            if (IsWall(LevelTile(r, c))) {
+                PushOutOfWall(x, z, radius, static_cast<float>(c), static_cast<float>(levelRows - 1 - r));
+            }
+            for (int index : PropsInCell(r, c)) {
+                PushOutOfProp(x, z, radius, levelProps[index]);
             }
         }
-    }
-
-    for (const Prop& prop : levelProps) {
-        PushOutOfProp(x, z, radius, prop);
     }
 }
 
