@@ -24,6 +24,7 @@ public:
     void SetView(DirectX::FXMMATRIX view);
     void SetLights(const std::vector<PointLight>& lights);
     void SetTime(float time);
+    void SetFlash(float flash);
     void BeginFrame(const float clearColor[4]);
     void DrawCube(DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color = { 0.8f, 0.8f, 0.8f },
                   float ambientScale = 1.0f);
@@ -58,6 +59,7 @@ private:
     std::array<PointLight, kMaxLights> m_lights{};
     int m_lightCount = 0;
     float m_time = 0.0f;
+    float m_flash = 0.0f;
 
     Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader;
     Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pixelShader;

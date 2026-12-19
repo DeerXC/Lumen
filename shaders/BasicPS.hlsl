@@ -16,6 +16,7 @@ cbuffer Transform : register(b0)
     int lightCount;
     float time;
     float ambientScale;
+    float flash;
 };
 
 struct VSOut
@@ -48,7 +49,10 @@ float4 PSMain(VSOut i) : SV_TARGET
     
     float ambient = 0.15f;
 
+    float3 toSky = normalize(float3(-0.4f, 1.0f, -0.6f));
+    float3 flashLight = (max(0.0f, dot(n, toSky)) + 0.3f) * flash * float3(0.8f, 0.85f, 1.0f);
+
     float3 baseColor = color;
 
-    return float4(baseColor * (lit + ambient * visibility * ambientScale + visibility * emissive), 1.0f);
+    return float4(baseColor * (lit + flashLight + ambient * visibility * ambientScale + visibility * emissive), 1.0f);
 }

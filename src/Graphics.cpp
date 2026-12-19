@@ -44,7 +44,7 @@ struct Transform
     int lightCount;
     float time;
     float ambientScale;
-    float padding;
+    float flash;
 };
 
 static_assert(sizeof(Transform) % 16 == 0);
@@ -499,6 +499,11 @@ void Graphics::SetTime(float time)
     m_time = time;
 }
 
+void Graphics::SetFlash(float flash)
+{
+    m_flash = flash;
+}
+
 void Graphics::SetLights(const std::vector<PointLight>& lights)
 {
     m_lightCount = std::min(static_cast<int>(lights.size()), kMaxLights);
@@ -540,6 +545,7 @@ void Graphics::DrawMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, U
     }
     transform.lightCount = m_lightCount;
     transform.time = m_time;
+    transform.flash = m_flash;
     transform.color = color;
     transform.emissive = emissive;
     transform.ambientScale = ambientScale;

@@ -24,6 +24,8 @@ constexpr float kStartCandle = 30.0f;
 constexpr float kCameraFollow = 5.0f;
 constexpr float kTitleLightRadius = 3.5f;
 constexpr float kFadeTime = 2.0f;
+constexpr float kLightningInterval = 15.0f;
+constexpr float kFlashFadeSpeed = 1.5f;
 constexpr float kPlayerSize = 0.6f;
 constexpr float kPlayerRadius = kPlayerSize * 0.5f;
 
@@ -164,6 +166,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     float survivalTime = 0.0f;
     int orbCount = 0;
     float resultTime = 0.0f;
+    float lightningTimer = 0.0f;
+    float flash = 0.0f;
 
     Scene scene = Scene::Title;
 
@@ -181,6 +185,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
                 candle = kStartCandle;
                 survivalTime = 0.0f;
                 orbCount = 0;
+                lightningTimer = 0.0f;
+                flash = 0.0f;
                 scene = Scene::Playing;
             }
             break;
@@ -210,6 +216,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             playerZ += moveZ * kPlayerSpeed * dt;
 
             survivalTime += dt;
+            lightningTimer += dt;
+            if (lightningTimer >= kLightningInterval) {
+                lightningTimer = 0.0f;
+                flash = 1.0f;
+            }
+            flash -= dt * kFlashFadeSpeed;
+            flash = std::max(0.0f, flash);
             candle -= dt;
             candle = std::max(0.0f, candle);
 
@@ -284,6 +297,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         }
         graphics.SetLights(lights);
         graphics.SetTime(totalTime);
+        graphics.SetFlash(flash);
 
         graphics.SetView(DirectX::XMMatrixLookAtLH(
             DirectX::XMVectorSet(cameraX, 3.5f, cameraZ -5.0f, 0.0f),
