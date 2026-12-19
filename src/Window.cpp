@@ -5,7 +5,7 @@
 
 namespace {
 
-constexpr wchar_t kClassName[] = L"LumenWindow";
+constexpr wchar_t kClassName[] = L"AfterflashWindow";
 
 }
 

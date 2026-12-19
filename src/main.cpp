@@ -1,11 +1,13 @@
 #include "Enemy.h"
 #include "Graphics.h"
 #include "Level.h"
+#include "Font.h"
 #include "Timer.h"
 #include "Window.h"
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <vector>
 
 namespace {
@@ -16,6 +18,8 @@ constexpr float kClearColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 constexpr DirectX::XMFLOAT3 kCandleColor = { 1.0f, 0.85f, 0.6f };
 constexpr DirectX::XMFLOAT3 kOrbColor = { 1.0f, 0.75f, 0.3f };
 constexpr float kPlayerSpeed = 3.0f;
+constexpr DirectX::XMFLOAT4 kTextColor = { 1.0f, 0.85f, 0.6f, 1.0f };
+constexpr DirectX::XMFLOAT4 kHintColor = { 0.6f, 0.6f, 0.6f, 1.0f };
 constexpr float kStartCandle = 30.0f;
 constexpr float kCameraFollow = 5.0f;
 constexpr float kPlayerSize = 0.6f;
@@ -72,6 +76,21 @@ void DrawFloor(Graphics& graphics)
                       DirectX::XMMatrixTranslation((cols - 1.0f) * 0.5f, -0.55f, (rows - 1.0f) * 0.5f));
 }
 
+std::wstring ExecutableDirectory()
+{
+    wchar_t path[MAX_PATH]{};
+    GetModuleFileNameW(nullptr, path, MAX_PATH);
+    std::wstring directory = path;
+    return directory.substr(0, directory.find_last_of(L'\\') + 1);
+}
+
+void DrawCenteredText(Graphics& graphics, const Font& font, const std::string& text, float y, float scale,
+                      const DirectX::XMFLOAT4& color)
+{
+    const float x = (graphics.GetWidth() - font.Measure(text, scale)) * 0.5f;
+    font.Draw(graphics, text, x, y, scale, color);
+}
+
 void DrawLevel(Graphics& graphics)
 {
     const int rows = LevelRows();
@@ -107,13 +126,19 @@ bool IsTouchingOrb(const Orb& orb, float playerX, float playerZ)
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
 {
     Window window;
-    if (!window.Create(instance, kWidth, kHeight, L"Lumen")) {
-        MessageBoxW(nullptr, L"Failed to create the window", L"Lumen", MB_ICONERROR);
+    if (!window.Create(instance, kWidth, kHeight, L"Afterflash")) {
+        MessageBoxW(nullptr, L"Failed to create the window", L"Afterflash", MB_ICONERROR);
         return 1;
     }
 
     Graphics graphics;
     if (!graphics.Initialize(window.GetHandle(), kWidth, kHeight)) {
+        return 1;
+    }
+
+    Font font;
+    if (!font.Load(graphics, ExecutableDirectory() + L"assets\\fonts\\Cinzel-Regular.ttf", L"Cinzel", 96)) {
+        MessageBoxW(nullptr, L"Failed to load the font", L"Afterflash", MB_ICONERROR);
         return 1;
     }
     window.Show(showCommand);
@@ -243,6 +268,20 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         graphics.DrawCube(DirectX::XMMatrixScaling(kPlayerSize, kPlayerSize, kPlayerSize) *
                           DirectX::XMMatrixTranslation(playerX, -0.5f + kPlayerSize * 0.5f, playerZ));
         enemy.Draw(graphics);
+
+        switch (scene) {
+        case Scene::Title:
+            DrawCenteredText(graphics, font, "AFTERFLASH", 200.0f, 1.0f, kTextColor);
+            DrawCenteredText(graphics, font, "PRESS ENTER", 440.0f, 0.35f, kHintColor);
+            break;
+        case Scene::Playing:
+            break;
+        case Scene::Result:
+            DrawCenteredText(graphics, font, "CAUGHT", 200.0f, 1.0f, kTextColor);
+            DrawCenteredText(graphics, font, "PRESS ENTER", 440.0f, 0.35f, kHintColor);
+            break;
+        }
+
         if (!graphics.EndFrame()) {
             return 1;
         }

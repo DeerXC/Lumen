@@ -5,11 +5,14 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <iterator>
 #include <vector>
 
 #include "BasicPS.h"
 #include "BasicVS.h"
+#include "SpritePS.h"
+#include "SpriteVS.h"
 
 #pragma comment(lib, "d3d11.lib")
 #pragma comment(lib, "dxgi.lib")
@@ -22,7 +25,7 @@ void ReportFailure(HWND hwnd, const wchar_t* call, HRESULT hr)
 {
     wchar_t text[256];
     swprintf_s(text, L"%s failed (HRESULT 0x%08X)", call, static_cast<unsigned>(hr));
-    MessageBoxW(hwnd, text, L"Lumen", MB_ICONERROR);
+    MessageBoxW(hwnd, text, L"Afterflash", MB_ICONERROR);
 }
 
 struct Vertex
@@ -45,6 +48,22 @@ struct Transform
 };
 
 static_assert(sizeof(Transform) % 16 == 0);
+
+struct SpriteVertex
+{
+    float x, y;
+    float u, v;
+};
+
+struct SpriteConstants
+{
+    float screenWidth;
+    float screenHeight;
+    float padding[2];
+    DirectX::XMFLOAT4 color;
+};
+
+static_assert(sizeof(SpriteConstants) % 16 == 0);
 
 }
 
@@ -75,7 +94,7 @@ bool Graphics::Initialize(HWND hwnd, int width, int height)
 
     HRESULT hr = create(flags);
     if (hr == DXGI_ERROR_SDK_COMPONENT_MISSING && (flags & D3D11_CREATE_DEVICE_DEBUG)) {
-        OutputDebugStringW(L"[Lumen] D3D11 debug layer not installed, continuing without it\n");
+        OutputDebugStringW(L"[Afterflash] D3D11 debug layer not installed, continuing without it\n");
         hr = create(flags & ~D3D11_CREATE_DEVICE_DEBUG);
     }
     if (FAILED(hr)) {
@@ -122,7 +141,7 @@ bool Graphics::Initialize(HWND hwnd, int width, int height)
     m_viewport.Height = static_cast<float>(height);
     m_viewport.MaxDepth = 1.0f;
 
-    return CreateCube(hwnd) && CreateSphere(hwnd);
+    return CreateCube(hwnd) && CreateSphere(hwnd) && CreateSpritePipeline(hwnd);
 }
 
 bool Graphics::CreateCube(HWND hwnd)
@@ -292,6 +311,184 @@ bool Graphics::CreateSphere(HWND hwnd)
     return true;
 }
 
+bool Graphics::CreateSpritePipeline(HWND hwnd)
+{
+    HRESULT hr = m_device->CreateVertexShader(g_SpriteVS, sizeof(g_SpriteVS), nullptr, &m_spriteVertexShader);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreateVertexShader (sprite)", hr);
+        return false;
+    }
+
+    hr = m_device->CreatePixelShader(g_SpritePS, sizeof(g_SpritePS), nullptr, &m_spritePixelShader);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreatePixelShader (sprite)", hr);
+        return false;
+    }
+
+    const D3D11_INPUT_ELEMENT_DESC layout[] = {
+        { "POSITION", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+        { "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 8, D3D11_INPUT_PER_VERTEX_DATA, 0 },
+    };
+    hr = m_device->CreateInputLayout(layout, static_cast<UINT>(std::size(layout)),
+                                     g_SpriteVS, sizeof(g_SpriteVS), &m_spriteInputLayout);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreateInputLayout (sprite)", hr);
+        return false;
+    }
+
+    D3D11_BUFFER_DESC vbDesc{};
+    vbDesc.ByteWidth = sizeof(SpriteVertex) * 4;
+    vbDesc.Usage = D3D11_USAGE_DYNAMIC;
+    vbDesc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+    vbDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    hr = m_device->CreateBuffer(&vbDesc, nullptr, &m_spriteVertexBuffer);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreateBuffer (sprite vertex)", hr);
+        return false;
+    }
+
+    const uint16_t indices[] = { 0, 1, 2, 0, 2, 3 };
+    D3D11_BUFFER_DESC ibDesc{};
+    ibDesc.ByteWidth = sizeof(indices);
+    ibDesc.Usage = D3D11_USAGE_IMMUTABLE;
+    ibDesc.BindFlags = D3D11_BIND_INDEX_BUFFER;
+    D3D11_SUBRESOURCE_DATA ibData{};
+    ibData.pSysMem = indices;
+    hr = m_device->CreateBuffer(&ibDesc, &ibData, &m_spriteIndexBuffer);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreateBuffer (sprite index)", hr);
+        return false;
+    }
+
+    D3D11_BUFFER_DESC cbDesc{};
+    cbDesc.ByteWidth = sizeof(SpriteConstants);
+    cbDesc.Usage = D3D11_USAGE_DEFAULT;
+    cbDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    hr = m_device->CreateBuffer(&cbDesc, nullptr, &m_spriteConstantBuffer);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreateBuffer (sprite constants)", hr);
+        return false;
+    }
+
+    D3D11_SAMPLER_DESC samplerDesc{};
+    samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+    samplerDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
+    samplerDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
+    samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
+    hr = m_device->CreateSamplerState(&samplerDesc, &m_spriteSampler);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreateSamplerState", hr);
+        return false;
+    }
+
+    D3D11_BLEND_DESC blendDesc{};
+    blendDesc.RenderTarget[0].BlendEnable = TRUE;
+    blendDesc.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
+    blendDesc.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+    blendDesc.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+    blendDesc.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+    blendDesc.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
+    blendDesc.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+    blendDesc.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+    hr = m_device->CreateBlendState(&blendDesc, &m_alphaBlend);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreateBlendState", hr);
+        return false;
+    }
+
+    D3D11_DEPTH_STENCIL_DESC depthDesc{};
+    depthDesc.DepthEnable = FALSE;
+    depthDesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+    depthDesc.DepthFunc = D3D11_COMPARISON_ALWAYS;
+    hr = m_device->CreateDepthStencilState(&depthDesc, &m_noDepth);
+    if (FAILED(hr)) {
+        ReportFailure(hwnd, L"CreateDepthStencilState", hr);
+        return false;
+    }
+    return true;
+}
+
+bool Graphics::CreateTexture(int width, int height, const void* rgba, ComPtr<ID3D11ShaderResourceView>& texture)
+{
+    D3D11_TEXTURE2D_DESC desc{};
+    desc.Width = static_cast<UINT>(width);
+    desc.Height = static_cast<UINT>(height);
+    desc.MipLevels = 1;
+    desc.ArraySize = 1;
+    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc.SampleDesc.Count = 1;
+    desc.Usage = D3D11_USAGE_IMMUTABLE;
+    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+
+    D3D11_SUBRESOURCE_DATA data{};
+    data.pSysMem = rgba;
+    data.SysMemPitch = static_cast<UINT>(width) * 4;
+
+    ComPtr<ID3D11Texture2D> resource;
+    HRESULT hr = m_device->CreateTexture2D(&desc, &data, &resource);
+    if (FAILED(hr)) {
+        ReportFailure(nullptr, L"CreateTexture2D (texture)", hr);
+        return false;
+    }
+    hr = m_device->CreateShaderResourceView(resource.Get(), nullptr, &texture);
+    if (FAILED(hr)) {
+        ReportFailure(nullptr, L"CreateShaderResourceView", hr);
+        return false;
+    }
+    return true;
+}
+
+void Graphics::DrawSprite(ID3D11ShaderResourceView* texture, float x, float y, float width, float height,
+                          float u0, float v0, float u1, float v1, const DirectX::XMFLOAT4& color)
+{
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    if (FAILED(m_context->Map(m_spriteVertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+        return;
+    }
+    const SpriteVertex vertices[] = {
+        { x, y, u0, v0 },
+        { x + width, y, u1, v0 },
+        { x + width, y + height, u1, v1 },
+        { x, y + height, u0, v1 },
+    };
+    std::memcpy(mapped.pData, vertices, sizeof(vertices));
+    m_context->Unmap(m_spriteVertexBuffer.Get(), 0);
+
+    SpriteConstants constants{};
+    constants.screenWidth = m_viewport.Width;
+    constants.screenHeight = m_viewport.Height;
+    constants.color = color;
+    m_context->UpdateSubresource(m_spriteConstantBuffer.Get(), 0, nullptr, &constants, 0, 0);
+
+    const UINT stride = sizeof(SpriteVertex);
+    const UINT offset = 0;
+    m_context->IASetInputLayout(m_spriteInputLayout.Get());
+    m_context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    m_context->IASetVertexBuffers(0, 1, m_spriteVertexBuffer.GetAddressOf(), &stride, &offset);
+    m_context->IASetIndexBuffer(m_spriteIndexBuffer.Get(), DXGI_FORMAT_R16_UINT, 0);
+    m_context->VSSetShader(m_spriteVertexShader.Get(), nullptr, 0);
+    m_context->VSSetConstantBuffers(0, 1, m_spriteConstantBuffer.GetAddressOf());
+    m_context->RSSetViewports(1, &m_viewport);
+    m_context->PSSetShader(m_spritePixelShader.Get(), nullptr, 0);
+    m_context->PSSetConstantBuffers(0, 1, m_spriteConstantBuffer.GetAddressOf());
+    m_context->PSSetShaderResources(0, 1, &texture);
+    m_context->PSSetSamplers(0, 1, m_spriteSampler.GetAddressOf());
+    m_context->OMSetBlendState(m_alphaBlend.Get(), nullptr, 0xFFFFFFFF);
+    m_context->OMSetDepthStencilState(m_noDepth.Get(), 0);
+    m_context->DrawIndexed(6, 0, 0);
+}
+
+float Graphics::GetWidth() const
+{
+    return m_viewport.Width;
+}
+
+float Graphics::GetHeight() const
+{
+    return m_viewport.Height;
+}
+
 void Graphics::SetView(DirectX::FXMMATRIX view)
 {
     DirectX::XMStoreFloat4x4(&m_view, view);
@@ -360,6 +557,8 @@ void Graphics::DrawMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, U
     m_context->PSSetShader(m_pixelShader.Get(), nullptr, 0);
     m_context->PSSetConstantBuffers(0, 1, m_constantBuffer.GetAddressOf());
     m_context->IASetIndexBuffer(indexBuffer, DXGI_FORMAT_R16_UINT, 0);
+    m_context->OMSetBlendState(nullptr, nullptr, 0xFFFFFFFF);
+    m_context->OMSetDepthStencilState(nullptr, 0);
     m_context->DrawIndexed(indexCount, 0, 0);
 }
 

@@ -28,11 +28,18 @@ public:
     void DrawCube(DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color = { 0.8f, 0.8f, 0.8f },
                   float ambientScale = 1.0f);
     void DrawSphere(DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color, float emissive);
+    bool CreateTexture(int width, int height, const void* rgba,
+                       Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>& texture);
+    void DrawSprite(ID3D11ShaderResourceView* texture, float x, float y, float width, float height,
+                    float u0, float v0, float u1, float v1, const DirectX::XMFLOAT4& color);
+    float GetWidth() const;
+    float GetHeight() const;
     bool EndFrame();
 
 private:
     bool CreateCube(HWND hwnd);
     bool CreateSphere(HWND hwnd);
+    bool CreateSpritePipeline(HWND hwnd);
     void DrawMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, UINT indexCount,
                   DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color, float emissive,
                   float ambientScale);
@@ -61,4 +68,14 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_sphereVertexBuffer;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_sphereIndexBuffer;
     UINT m_sphereIndexCount = 0;
+
+    Microsoft::WRL::ComPtr<ID3D11VertexShader> m_spriteVertexShader;
+    Microsoft::WRL::ComPtr<ID3D11PixelShader> m_spritePixelShader;
+    Microsoft::WRL::ComPtr<ID3D11InputLayout> m_spriteInputLayout;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_spriteVertexBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_spriteIndexBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_spriteConstantBuffer;
+    Microsoft::WRL::ComPtr<ID3D11SamplerState> m_spriteSampler;
+    Microsoft::WRL::ComPtr<ID3D11BlendState> m_alphaBlend;
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilState> m_noDepth;
 };
