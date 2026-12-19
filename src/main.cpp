@@ -108,6 +108,7 @@ void DrawLevel(Graphics& graphics)
 
 constexpr float kOrbRadius = 0.15f;
 constexpr float kOrbCandle = 10.0f;
+constexpr int kOrbScore = 10;
 constexpr float kOrbRespawnTime = 8.0f;
 constexpr float kOrbLightRadius = 1.5f;
 constexpr float kPulseSpeed = 3.0f;
@@ -158,6 +159,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     std::vector<Orb> orbs = FindOrbs();
     float candle = kStartCandle;
     float totalTime = 0.0f;
+    float survivalTime = 0.0f;
+    int orbCount = 0;
 
     Scene scene = Scene::Title;
 
@@ -172,6 +175,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
                 enemy.Reset();
                 orbs = FindOrbs();
                 candle = kStartCandle;
+                survivalTime = 0.0f;
+                orbCount = 0;
                 scene = Scene::Playing;
             }
             break;
@@ -200,6 +205,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             playerX += moveX * kPlayerSpeed * dt;
             playerZ += moveZ * kPlayerSpeed * dt;
 
+            survivalTime += dt;
             candle -= dt;
             candle = std::max(0.0f, candle);
 
@@ -223,6 +229,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
                 if (IsTouchingOrb(orb, playerX, playerZ)) {
                     orb.respawn = kOrbRespawnTime;
                     candle += kOrbCandle;
+                    orbCount += 1;
                 }
             }
             break;
@@ -233,6 +240,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             }
             break;
         }
+
+        const int score = static_cast<int>(survivalTime) + orbCount * kOrbScore;
 
         float lightRadius = 0.0f;
         if (candle >= 40.0f) {
@@ -275,9 +284,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             DrawCenteredText(graphics, font, "PRESS ENTER", 440.0f, 0.35f, kHintColor);
             break;
         case Scene::Playing:
+            font.Draw(graphics, "SCORE " + std::to_string(score), 30.0f, 20.0f, 0.35f, kTextColor);
             break;
         case Scene::Result:
             DrawCenteredText(graphics, font, "CAUGHT", 200.0f, 1.0f, kTextColor);
+            DrawCenteredText(graphics, font, "SCORE " + std::to_string(score), 340.0f, 0.5f, kTextColor);
             DrawCenteredText(graphics, font, "PRESS ENTER", 440.0f, 0.35f, kHintColor);
             break;
         }
