@@ -285,10 +285,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         }
         lightRadius *= fade;
 
+        const float flicker = 1.0f + std::sin(totalTime * 7.0f) * 0.05f + std::sin(totalTime * 13.0f) * 0.03f;
+
         const float orbPulse = std::sin(totalTime * kPulseSpeed) * 0.5f + 0.5f;
 
         std::vector<PointLight> lights;
-        lights.push_back({ { candleX, 0.5f, candleZ }, lightRadius, kCandleColor, fade });
+        lights.push_back({ { candleX, 0.5f, candleZ }, lightRadius, kCandleColor, fade * flicker});
         for (const Orb& orb : orbs) {
             if (orb.respawn > 0.0f) {
                 continue;
