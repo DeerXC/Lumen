@@ -21,6 +21,13 @@ constexpr float kCameraFollow = 5.0f;
 constexpr float kPlayerSize = 0.6f;
 constexpr float kPlayerRadius = kPlayerSize * 0.5f;
 
+enum class Scene
+{
+    Title,
+    Playing,
+    Result,
+};
+
 struct Orb
 {
     float x;
@@ -127,61 +134,79 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     float candle = kStartCandle;
     float totalTime = 0.0f;
 
+    Scene scene = Scene::Title;
+
     while (window.ProcessMessages()) {
         const float dt = std::min(timer.Tick(), 0.1f);
         totalTime += dt;
 
-        float moveX = 0.0f;
-        float moveZ = 0.0f;
-        if (window.IsKeyDown('W')) {
-            moveZ += 1.0f;
-        }
-        if (window.IsKeyDown('S')) {
-            moveZ -= 1.0f;
-        }
-        if (window.IsKeyDown('A')) {
-            moveX -= 1.0f;
-        }
-        if (window.IsKeyDown('D')) {
-            moveX += 1.0f;
-        }
-
-        const float length = std::sqrt(moveX * moveX + moveZ * moveZ);
-        if (length > 0.0f) {
-            moveX /= length;
-            moveZ /= length;
-        }
-
-        playerX += moveX * kPlayerSpeed * dt;
-        playerZ += moveZ * kPlayerSpeed * dt;
-
-        candle -= dt;
-        candle = std::max(0.0f, candle);
-
-        CollideWithLevel(playerX, playerZ, kPlayerRadius);
-
-        enemy.Update(playerX, playerZ, dt);
-
-        if (enemy.IsTouching(playerX, playerZ, kPlayerRadius)) {
-            FindStart('P', playerX, playerZ);
-            enemy.Reset();
-            orbs = FindOrbs();
-            candle = kStartCandle;
-        }
-
-        const float t = kCameraFollow * dt;
-        cameraX = cameraX + (playerX - cameraX) * t;
-        cameraZ = cameraZ + (playerZ - cameraZ) * t;
-
-        for (Orb& orb : orbs) {
-            if (orb.respawn > 0.0f) {
-                orb.respawn -= dt;
-                continue;
+        switch (scene) {
+        case Scene::Title:
+            if (window.IsKeyPressed(VK_RETURN)) {
+                FindStart('P', playerX, playerZ);
+                enemy.Reset();
+                orbs = FindOrbs();
+                candle = kStartCandle;
+                scene = Scene::Playing;
             }
-            if (IsTouchingOrb(orb, playerX, playerZ)) {
-                orb.respawn = kOrbRespawnTime;
-                candle += kOrbCandle;
+            break;
+        case Scene::Playing: {
+            float moveX = 0.0f;
+            float moveZ = 0.0f;
+            if (window.IsKeyDown('W')) {
+                moveZ += 1.0f;
             }
+            if (window.IsKeyDown('S')) {
+                moveZ -= 1.0f;
+            }
+            if (window.IsKeyDown('A')) {
+                moveX -= 1.0f;
+            }
+            if (window.IsKeyDown('D')) {
+                moveX += 1.0f;
+            }
+
+            const float length = std::sqrt(moveX * moveX + moveZ * moveZ);
+            if (length > 0.0f) {
+                moveX /= length;
+                moveZ /= length;
+            }
+
+            playerX += moveX * kPlayerSpeed * dt;
+            playerZ += moveZ * kPlayerSpeed * dt;
+
+            candle -= dt;
+            candle = std::max(0.0f, candle);
+
+            CollideWithLevel(playerX, playerZ, kPlayerRadius);
+
+            enemy.Update(playerX, playerZ, dt);
+
+            if (enemy.IsTouching(playerX, playerZ, kPlayerRadius)) {
+                scene = Scene::Result;
+            }
+
+            const float t = kCameraFollow * dt;
+            cameraX = cameraX + (playerX - cameraX) * t;
+            cameraZ = cameraZ + (playerZ - cameraZ) * t;
+
+            for (Orb& orb : orbs) {
+                if (orb.respawn > 0.0f) {
+                    orb.respawn -= dt;
+                    continue;
+                }
+                if (IsTouchingOrb(orb, playerX, playerZ)) {
+                    orb.respawn = kOrbRespawnTime;
+                    candle += kOrbCandle;
+                }
+            }
+            break;
+        }
+        case Scene::Result:
+            if (window.IsKeyPressed(VK_RETURN)) {
+                scene = Scene::Title;
+            }
+            break;
         }
 
         float lightRadius = 0.0f;

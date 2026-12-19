@@ -1,5 +1,8 @@
 #include "Window.h"
 
+#include <algorithm>
+#include <iterator>
+
 namespace {
 
 constexpr wchar_t kClassName[] = L"LumenWindow";
@@ -50,6 +53,8 @@ void Window::Show(int showCommand)
 
 bool Window::ProcessMessages()
 {
+    std::copy(std::begin(m_keys), std::end(m_keys), std::begin(m_previousKeys));
+
     MSG msg{};
     while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
         if (msg.message == WM_QUIT) {
@@ -68,6 +73,14 @@ bool Window::IsKeyDown(int key) const
         return false;
     }
     return m_keys[key];
+}
+
+bool Window::IsKeyPressed(int key) const
+{
+    if (key < 0 || key >= 256) {
+        return false;
+    }
+    return m_keys[key] && !m_previousKeys[key];
 }
 
 LRESULT CALLBACK Window::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)

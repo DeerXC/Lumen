@@ -18,6 +18,7 @@ public:
     HWND GetHandle() const { return m_hwnd; }
     int GetExitCode() const { return m_exitCode; }
     bool IsKeyDown(int key) const;
+    bool IsKeyPressed(int key) const;
 
 private:
     static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
@@ -27,4 +28,5 @@ private:
     HWND m_hwnd = nullptr;
     int m_exitCode = 0;
     bool m_keys[256]{};
+    bool m_previousKeys[256]{};
 };
