@@ -191,6 +191,9 @@
     <CopyFileToFolders Include="assets\fonts\OFL.txt">
       <DestinationFolders>$(OutDir)assets\fonts</DestinationFolders>
     </CopyFileToFolders>
+    <CopyFileToFolders Include="assets\levels\level.png">
+      <DestinationFolders>$(OutDir)assets\levels</DestinationFolders>
+    </CopyFileToFolders>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

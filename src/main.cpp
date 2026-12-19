@@ -46,16 +46,19 @@ struct Orb
 std::vector<Orb> FindOrbs()
 {
     std::vector<Orb> orbs;
-    const int rows = LevelRows();
-    const int cols = LevelCols();
-    for (int row = 0; row < rows; ++row) {
-        for (int col = 0; col < cols; ++col) {
-            if (LevelTile(row, col) == 'o') {
-                orbs.push_back({ static_cast<float>(col), static_cast<float>(rows - 1 - row) });
-            }
-        }
+    for (const TilePosition& position : FindTiles('o')) {
+        orbs.push_back({ position.x, position.z });
     }
     return orbs;
+}
+
+std::vector<Enemy> FindEnemies()
+{
+    std::vector<Enemy> enemies;
+    for (const TilePosition& position : FindTiles('E')) {
+        enemies.emplace_back(position.x, position.z);
+    }
+    return enemies;
 }
 
 void DrawOrbs(Graphics& graphics, const std::vector<Orb>& orbs, float pulse)
@@ -101,7 +104,7 @@ void DrawLevel(Graphics& graphics)
     const int cols = LevelCols();
     for (int row = 0; row < rows; ++row) {
         for (int col = 0; col < cols; ++col) {
-            if (LevelTile(row, col) == '#') {
+            if (IsWall(LevelTile(row, col))) {
                 const float x = static_cast<float>(col);
                 const float z = static_cast<float>(rows - 1 - row);
                 graphics.DrawCube(DirectX::XMMatrixTranslation(x, 0.0f, z));
@@ -141,6 +144,16 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         return 1;
     }
 
+    if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED))) {
+        return 1;
+    }
+
+    const std::wstring levelPath = ExecutableDirectory() + L"assets\\levels\\level.png";
+    if (!LoadLevel(levelPath)) {
+        MessageBoxW(nullptr, L"Failed to load the level", L"Afterflash", MB_ICONERROR);
+        return 1;
+    }
+
     Font font;
     if (!font.Load(graphics, ExecutableDirectory() + L"assets\\fonts\\Cinzel-Regular.ttf", L"Cinzel", 96)) {
         MessageBoxW(nullptr, L"Failed to load the font", L"Afterflash", MB_ICONERROR);
@@ -155,10 +168,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     float cameraX = playerX;
     float cameraZ = playerZ;
 
-    float enemyX = 1.0f;
-    float enemyZ = 1.0f;
-    FindStart('E', enemyX, enemyZ);
-    Enemy enemy(enemyX, enemyZ);
+    std::vector<Enemy> enemies = FindEnemies();
 
     std::vector<Orb> orbs = FindOrbs();
     float candle = kStartCandle;
@@ -176,11 +186,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         totalTime += dt;
         switch (scene) {
         case Scene::Title:
-            cameraX = 9.5f + std::sin(totalTime * 0.2f) * 6.0f;
-            cameraZ = 6.5f + std::sin(totalTime * 0.15f) * 4.0f;
+        {
+            const float centerX = (LevelCols() - 1) * 0.5f;
+            const float centerZ = (LevelRows() - 1) * 0.5f;
+            cameraX = centerX + std::sin(totalTime * 0.2f) * centerX * 0.6f;
+            cameraZ = centerZ + std::sin(totalTime * 0.15f) * centerZ * 0.6f;
+            if (window.IsKeyPressed(VK_F5) && LoadLevel(levelPath)) {
+                enemies = FindEnemies();
+                orbs = FindOrbs();
+            }
             if (window.IsKeyPressed(VK_RETURN)) {
                 FindStart('P', playerX, playerZ);
-                enemy.Reset();
+                enemies = FindEnemies();
                 orbs = FindOrbs();
                 candle = kStartCandle;
                 survivalTime = 0.0f;
@@ -190,6 +207,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
                 scene = Scene::Playing;
             }
             break;
+        }
         case Scene::Playing: {
             float moveX = 0.0f;
             float moveZ = 0.0f;
@@ -228,11 +246,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
 
             CollideWithLevel(playerX, playerZ, kPlayerRadius);
 
-            enemy.Update(playerX, playerZ, dt);
-
-            if (enemy.IsTouching(playerX, playerZ, kPlayerRadius)) {
-                resultTime = 0.0f;
-                scene = Scene::Result;
+            for (Enemy& enemy : enemies) {
+                enemy.Update(playerX, playerZ, dt);
+                if (enemy.IsTouching(playerX, playerZ, kPlayerRadius)) {
+                    resultTime = 0.0f;
+                    scene = Scene::Result;
+                }
             }
 
             const float t = kCameraFollow * dt;
@@ -314,7 +333,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             graphics.DrawCube(DirectX::XMMatrixScaling(kPlayerSize, kPlayerSize, kPlayerSize) *
                               DirectX::XMMatrixTranslation(playerX, -0.5f + kPlayerSize * 0.5f, playerZ));
         }
-        enemy.Draw(graphics);
+        for (Enemy& enemy : enemies) {
+            enemy.Draw(graphics);
+        }
 
         switch (scene) {
         case Scene::Title: {
