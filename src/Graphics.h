@@ -35,6 +35,7 @@ public:
                     float u0, float v0, float u1, float v1, const DirectX::XMFLOAT4& color);
     float GetWidth() const;
     float GetHeight() const;
+    int GetDrawCount() const;
     bool EndFrame();
 
 private:
@@ -60,6 +61,7 @@ private:
     int m_lightCount = 0;
     float m_time = 0.0f;
     float m_flash = 0.0f;
+    int m_drawCount = 0;
 
     Microsoft::WRL::ComPtr<ID3D11VertexShader> m_vertexShader;
     Microsoft::WRL::ComPtr<ID3D11PixelShader> m_pixelShader;

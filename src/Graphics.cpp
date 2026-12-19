@@ -517,6 +517,12 @@ void Graphics::BeginFrame(const float clearColor[4])
     m_context->OMSetRenderTargets(1, m_rtv.GetAddressOf(), m_dsv.Get());
     m_context->ClearRenderTargetView(m_rtv.Get(), clearColor);
     m_context->ClearDepthStencilView(m_dsv.Get(), D3D11_CLEAR_DEPTH, 1.0f, 0);
+    m_drawCount = 0;
+}
+
+int Graphics::GetDrawCount() const
+{
+    return m_drawCount;
 }
 
 void Graphics::DrawCube(DirectX::FXMMATRIX world, const DirectX::XMFLOAT3& color, float ambientScale)
@@ -566,6 +572,7 @@ void Graphics::DrawMesh(ID3D11Buffer* vertexBuffer, ID3D11Buffer* indexBuffer, U
     m_context->OMSetBlendState(nullptr, nullptr, 0xFFFFFFFF);
     m_context->OMSetDepthStencilState(nullptr, 0);
     m_context->DrawIndexed(indexCount, 0, 0);
+    ++m_drawCount;
 }
 
 bool Graphics::EndFrame()

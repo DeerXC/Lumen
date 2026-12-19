@@ -103,9 +103,16 @@ constexpr DirectX::XMFLOAT3 kTrunkColor = { 0.25f, 0.18f, 0.12f };
 constexpr DirectX::XMFLOAT3 kLeafColor = { 0.12f, 0.22f, 0.16f };
 constexpr DirectX::XMFLOAT3 kRockColor = { 0.35f, 0.35f, 0.38f };
 
-void DrawProps(Graphics& graphics)
+constexpr float kDrawDistance = 16.0f;
+
+void DrawProps(Graphics& graphics, float centerX, float centerZ)
 {
     for (const Prop& prop : LevelProps()) {
+        const float dx = prop.x - centerX;
+        const float dz = prop.z - centerZ;
+        if (dx * dx + dz * dz > kDrawDistance * kDrawDistance) {
+            continue;
+        }
         const float s = prop.scale;
         const DirectX::XMMATRIX place = DirectX::XMMatrixRotationZ(prop.tilt) *
                                         DirectX::XMMatrixRotationY(prop.rotation) *
@@ -126,7 +133,7 @@ void DrawProps(Graphics& graphics)
     }
 }
 
-void DrawLevel(Graphics& graphics)
+void DrawLevel(Graphics& graphics, float centerX, float centerZ)
 {
     const int rows = LevelRows();
     const int cols = LevelCols();
@@ -135,6 +142,11 @@ void DrawLevel(Graphics& graphics)
             if (IsWall(LevelTile(row, col))) {
                 const float x = static_cast<float>(col);
                 const float z = static_cast<float>(rows - 1 - row);
+                const float dx = x - centerX;
+                const float dz = z - centerZ;
+                if (dx * dx + dz * dz > kDrawDistance * kDrawDistance) {
+                    continue;
+                }
                 graphics.DrawCube(DirectX::XMMatrixTranslation(x, 0.0f, z));
             }
         }
@@ -210,9 +222,18 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     float flash = 0.0f;
 
     Scene scene = Scene::Title;
+    bool showDebug = false;
+    float fps = 0.0f;
 
     while (window.ProcessMessages()) {
-        const float dt = std::min(timer.Tick(), 0.1f);
+        const float rawDt = timer.Tick();
+        const float dt = std::min(rawDt, 0.1f);
+        if (rawDt > 0.0f) {
+            fps += (1.0f / rawDt - fps) * 0.05f;
+        }
+        if (window.IsKeyPressed(VK_F1)) {
+            showDebug = !showDebug;
+        }
         totalTime += dt;
         switch (scene) {
         case Scene::Title:
@@ -353,13 +374,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         graphics.SetFlash(flash);
 
         graphics.SetView(DirectX::XMMatrixLookAtLH(
-            DirectX::XMVectorSet(cameraX, 3.5f, cameraZ -5.0f, 0.0f),
+            DirectX::XMVectorSet(cameraX, 4.7f, cameraZ -3.9f, 0.0f),
             DirectX::XMVectorSet(cameraX, 0.0f, cameraZ, 0.0f),
             DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f)));
 
         graphics.BeginFrame(kClearColor);
-        DrawLevel(graphics);
-        DrawProps(graphics);
+        DrawLevel(graphics, cameraX, cameraZ);
+        DrawProps(graphics, cameraX, cameraZ);
         DrawFloor(graphics);
         DrawOrbs(graphics, orbs, orbPulse);
         if (scene != Scene::Title) {
@@ -368,6 +389,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         }
         for (Enemy& enemy : enemies) {
             enemy.Draw(graphics);
+        }
+        const int sceneDrawCount = graphics.GetDrawCount();
+
+        if (showDebug) {
+            const std::string debugText = "FPS " + std::to_string(static_cast<int>(fps)) +
+                                          "   DRAWS " + std::to_string(sceneDrawCount) +
+                                          "   PROPS " + std::to_string(LevelProps().size());
+            font.Draw(graphics, debugText, graphics.GetWidth() - font.Measure(debugText, 0.3f) - 30.0f, 20.0f,
+                      0.3f, kHintColor);
         }
 
         switch (scene) {
