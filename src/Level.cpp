@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <random>
 
 #include <wincodec.h>
 #include <wrl/client.h>
@@ -16,6 +17,67 @@ namespace {
 int levelRows = 0;
 int levelCols = 0;
 std::vector<char> levelTiles;
+std::vector<Prop> levelProps;
+std::vector<std::vector<int>> propCells;
+
+int RowFromZ(float z)
+{
+    return levelRows - 1 - static_cast<int>(std::lround(z));
+}
+
+int ColFromX(float x)
+{
+    return static_cast<int>(std::lround(x));
+}
+
+bool InsideLevel(int row, int col)
+{
+    return row >= 0 && row < levelRows && col >= 0 && col < levelCols;
+}
+
+const std::vector<int>& PropsInCell(int row, int col)
+{
+    static const std::vector<int> empty;
+    if (!InsideLevel(row, col)) {
+        return empty;
+    }
+    return propCells[static_cast<size_t>(row) * levelCols + col];
+}
+
+bool TooClose(float x, float z, float minDistance)
+{
+    const int range = static_cast<int>(std::ceil(minDistance));
+    const int row = RowFromZ(z);
+    const int col = ColFromX(x);
+    for (int r = row - range; r <= row + range; ++r) {
+        for (int c = col - range; c <= col + range; ++c) {
+            for (int index : PropsInCell(r, c)) {
+                const Prop& other = levelProps[index];
+                const float dx = x - other.x;
+                const float dz = z - other.z;
+                if (dx * dx + dz * dz < minDistance * minDistance) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+void PushOutOfProp(float& x, float& z, float radius, const Prop& prop)
+{
+    const float dx = x - prop.x;
+    const float dz = z - prop.z;
+    const float distSq = dx * dx + dz * dz;
+    const float reach = radius + prop.radius;
+    if (distSq >= reach * reach || distSq == 0.0f) {
+        return;
+    }
+    const float dist = std::sqrt(distSq);
+    const float push = (reach - dist) / dist;
+    x += dx * push;
+    z += dz * push;
+}
 
 char TileFromColor(std::uint8_t r, std::uint8_t g, std::uint8_t b)
 {
@@ -30,6 +92,12 @@ char TileFromColor(std::uint8_t r, std::uint8_t g, std::uint8_t b)
     }
     if (r == 255 && g == 0 && b == 0) {
         return 'E';
+    }
+    if (r == 0 && g == 128 && b == 0) {
+        return 'f';
+    }
+    if (r == 128 && g == 128 && b == 128) {
+        return 'r';
     }
     return '.';
 }
@@ -163,4 +231,70 @@ void CollideWithLevel(float& x, float& z, float radius)
             }
         }
     }
+
+    for (const Prop& prop : levelProps) {
+        PushOutOfProp(x, z, radius, prop);
+    }
+}
+
+void GenerateProps(unsigned int seed)
+{
+    levelProps.clear();
+    propCells.assign(static_cast<size_t>(levelRows) * levelCols, {});
+
+    std::mt19937 random(seed);
+    std::uniform_real_distribution<float> unit(0.0f, 1.0f);
+
+    float startX = 0.0f;
+    float startZ = 0.0f;
+    FindStart('P', startX, startZ);
+
+    const int attempts = levelRows * levelCols * 3;
+    for (int i = 0; i < attempts; ++i) {
+        const float x = unit(random) * (levelCols - 1);
+        const float z = unit(random) * (levelRows - 1);
+        const int row = RowFromZ(z);
+        const int col = ColFromX(x);
+        const char tile = LevelTile(row, col);
+
+        Prop prop{};
+        prop.x = x;
+        prop.z = z;
+        prop.rotation = unit(random) * 6.28f;
+        prop.tilt = (unit(random) - 0.5f) * 0.3f;
+        prop.scale = 0.8f + unit(random) * 0.5f;
+
+        float minDistance = 0.0f;
+        if (tile == 'f') {
+            prop.type = PropType::Tree;
+            minDistance = 1.6f;
+        } else if (tile == 'r') {
+            prop.type = PropType::Rock;
+            minDistance = 2.0f;
+        } else if (tile == '.' && unit(random) < 0.05f) {
+            prop.type = unit(random) < 0.5f ? PropType::Tree : PropType::Rock;
+            minDistance = 5.0f;
+        } else {
+            continue;
+        }
+        prop.radius = (prop.type == PropType::Tree ? 0.25f : 0.5f) * prop.scale;
+
+        const float startDx = x - startX;
+        const float startDz = z - startZ;
+        if (startDx * startDx + startDz * startDz < 9.0f) {
+            continue;
+        }
+
+        if (TooClose(x, z, minDistance)) {
+            continue;
+        }
+
+        propCells[static_cast<size_t>(row) * levelCols + col].push_back(static_cast<int>(levelProps.size()));
+        levelProps.push_back(prop);
+    }
+}
+
+const std::vector<Prop>& LevelProps()
+{
+    return levelProps;
 }

@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -98,6 +99,33 @@ void DrawCenteredText(Graphics& graphics, const Font& font, const std::string& t
     font.Draw(graphics, text, x, y, scale, color);
 }
 
+constexpr DirectX::XMFLOAT3 kTrunkColor = { 0.25f, 0.18f, 0.12f };
+constexpr DirectX::XMFLOAT3 kLeafColor = { 0.12f, 0.22f, 0.16f };
+constexpr DirectX::XMFLOAT3 kRockColor = { 0.35f, 0.35f, 0.38f };
+
+void DrawProps(Graphics& graphics)
+{
+    for (const Prop& prop : LevelProps()) {
+        const float s = prop.scale;
+        const DirectX::XMMATRIX place = DirectX::XMMatrixRotationZ(prop.tilt) *
+                                        DirectX::XMMatrixRotationY(prop.rotation) *
+                                        DirectX::XMMatrixTranslation(prop.x, -0.5f, prop.z);
+        if (prop.type == PropType::Tree) {
+            graphics.DrawCube(DirectX::XMMatrixScaling(0.3f * s, 1.4f * s, 0.3f * s) *
+                                  DirectX::XMMatrixTranslation(0.0f, 0.7f * s, 0.0f) * place,
+                              kTrunkColor);
+            graphics.DrawCube(DirectX::XMMatrixScaling(1.1f * s, 0.8f * s, 1.1f * s) *
+                                  DirectX::XMMatrixRotationY(0.6f) *
+                                  DirectX::XMMatrixTranslation(0.0f, 1.6f * s, 0.0f) * place,
+                              kLeafColor);
+        } else {
+            graphics.DrawCube(DirectX::XMMatrixScaling(1.0f * s, 0.6f * s, 0.8f * s) *
+                                  DirectX::XMMatrixTranslation(0.0f, 0.25f * s, 0.0f) * place,
+                              kRockColor);
+        }
+    }
+}
+
 void DrawLevel(Graphics& graphics)
 {
     const int rows = LevelRows();
@@ -153,6 +181,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         MessageBoxW(nullptr, L"Failed to load the level", L"Afterflash", MB_ICONERROR);
         return 1;
     }
+    std::random_device seedSource;
+    GenerateProps(seedSource());
 
     Font font;
     if (!font.Load(graphics, ExecutableDirectory() + L"assets\\fonts\\Cinzel-Regular.ttf", L"Cinzel", 96)) {
@@ -192,10 +222,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             cameraX = centerX + std::sin(totalTime * 0.2f) * centerX * 0.6f;
             cameraZ = centerZ + std::sin(totalTime * 0.15f) * centerZ * 0.6f;
             if (window.IsKeyPressed(VK_F5) && LoadLevel(levelPath)) {
+                GenerateProps(seedSource());
                 enemies = FindEnemies();
                 orbs = FindOrbs();
             }
             if (window.IsKeyPressed(VK_RETURN)) {
+                GenerateProps(seedSource());
                 FindStart('P', playerX, playerZ);
                 enemies = FindEnemies();
                 orbs = FindOrbs();
@@ -327,6 +359,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
 
         graphics.BeginFrame(kClearColor);
         DrawLevel(graphics);
+        DrawProps(graphics);
         DrawFloor(graphics);
         DrawOrbs(graphics, orbs, orbPulse);
         if (scene != Scene::Title) {
