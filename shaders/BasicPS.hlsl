@@ -44,7 +44,7 @@ float4 PSMain(VSOut i) : SV_TARGET
 
     float candleDist = length(toCandle);
     
-    float visibility = max(0.0f, 1.0f - candleDist / 8.0f);
+    float visibility = max(0.0f, 1.0f - candleDist / 8.0f) * lights[0].intensity;
     
     float ambient = 0.15f;
 

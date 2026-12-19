@@ -22,6 +22,8 @@ constexpr DirectX::XMFLOAT4 kTextColor = { 1.0f, 0.85f, 0.6f, 1.0f };
 constexpr DirectX::XMFLOAT4 kHintColor = { 0.6f, 0.6f, 0.6f, 1.0f };
 constexpr float kStartCandle = 30.0f;
 constexpr float kCameraFollow = 5.0f;
+constexpr float kTitleLightRadius = 3.5f;
+constexpr float kFadeTime = 2.0f;
 constexpr float kPlayerSize = 0.6f;
 constexpr float kPlayerRadius = kPlayerSize * 0.5f;
 
@@ -161,15 +163,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     float totalTime = 0.0f;
     float survivalTime = 0.0f;
     int orbCount = 0;
+    float resultTime = 0.0f;
 
     Scene scene = Scene::Title;
 
     while (window.ProcessMessages()) {
         const float dt = std::min(timer.Tick(), 0.1f);
         totalTime += dt;
-
         switch (scene) {
         case Scene::Title:
+            cameraX = 9.5f + std::sin(totalTime * 0.2f) * 6.0f;
+            cameraZ = 6.5f + std::sin(totalTime * 0.15f) * 4.0f;
             if (window.IsKeyPressed(VK_RETURN)) {
                 FindStart('P', playerX, playerZ);
                 enemy.Reset();
@@ -214,6 +218,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             enemy.Update(playerX, playerZ, dt);
 
             if (enemy.IsTouching(playerX, playerZ, kPlayerRadius)) {
+                resultTime = 0.0f;
                 scene = Scene::Result;
             }
 
@@ -235,7 +240,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             break;
         }
         case Scene::Result:
-            if (window.IsKeyPressed(VK_RETURN)) {
+            resultTime += dt;
+            if (resultTime >= kFadeTime && window.IsKeyPressed(VK_RETURN)) {
                 scene = Scene::Title;
             }
             break;
@@ -252,15 +258,29 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             lightRadius = 2.0f;
         }
 
+        float candleX = playerX;
+        float candleZ = playerZ;
+        if (scene == Scene::Title) {
+            candleX = cameraX;
+            candleZ = cameraZ;
+            lightRadius = kTitleLightRadius;
+        }
+
+        float fade = 1.0f;
+        if (scene == Scene::Result) {
+            fade = std::max(0.0f, 1.0f - resultTime / kFadeTime);
+        }
+        lightRadius *= fade;
+
         const float orbPulse = std::sin(totalTime * kPulseSpeed) * 0.5f + 0.5f;
 
         std::vector<PointLight> lights;
-        lights.push_back({ { playerX, 0.5f, playerZ }, lightRadius, kCandleColor, 1.0f });
+        lights.push_back({ { candleX, 0.5f, candleZ }, lightRadius, kCandleColor, fade });
         for (const Orb& orb : orbs) {
             if (orb.respawn > 0.0f) {
                 continue;
             }
-            lights.push_back({ { orb.x, 0.0f, orb.z }, kOrbLightRadius, kOrbColor, orbPulse });
+            lights.push_back({ { orb.x, 0.0f, orb.z }, kOrbLightRadius, kOrbColor, orbPulse * fade });
         }
         graphics.SetLights(lights);
         graphics.SetTime(totalTime);
@@ -274,23 +294,31 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         DrawLevel(graphics);
         DrawFloor(graphics);
         DrawOrbs(graphics, orbs, orbPulse);
-        graphics.DrawCube(DirectX::XMMatrixScaling(kPlayerSize, kPlayerSize, kPlayerSize) *
-                          DirectX::XMMatrixTranslation(playerX, -0.5f + kPlayerSize * 0.5f, playerZ));
+        if (scene != Scene::Title) {
+            graphics.DrawCube(DirectX::XMMatrixScaling(kPlayerSize, kPlayerSize, kPlayerSize) *
+                              DirectX::XMMatrixTranslation(playerX, -0.5f + kPlayerSize * 0.5f, playerZ));
+        }
         enemy.Draw(graphics);
 
         switch (scene) {
-        case Scene::Title:
-            DrawCenteredText(graphics, font, "AFTERFLASH", 200.0f, 1.0f, kTextColor);
+        case Scene::Title: {
+            const DirectX::XMFLOAT4 titleColor = { kTextColor.x, kTextColor.y, kTextColor.z, orbPulse * 0.5f + 0.5f };
+            DrawCenteredText(graphics, font, "AFTERFLASH", 200.0f, 1.0f, titleColor);
             DrawCenteredText(graphics, font, "PRESS ENTER", 440.0f, 0.35f, kHintColor);
             break;
+        }
         case Scene::Playing:
             font.Draw(graphics, "SCORE " + std::to_string(score), 30.0f, 20.0f, 0.35f, kTextColor);
             break;
-        case Scene::Result:
-            DrawCenteredText(graphics, font, "CAUGHT", 200.0f, 1.0f, kTextColor);
-            DrawCenteredText(graphics, font, "SCORE " + std::to_string(score), 340.0f, 0.5f, kTextColor);
-            DrawCenteredText(graphics, font, "PRESS ENTER", 440.0f, 0.35f, kHintColor);
+        case Scene::Result: {
+            const float textAlpha = 1.0f - fade;
+            const DirectX::XMFLOAT4 resultColor = { kTextColor.x, kTextColor.y, kTextColor.z, textAlpha };
+            const DirectX::XMFLOAT4 hintColor = { kHintColor.x, kHintColor.y, kHintColor.z, textAlpha };
+            DrawCenteredText(graphics, font, "CAUGHT", 200.0f, 1.0f, resultColor);
+            DrawCenteredText(graphics, font, "SCORE " + std::to_string(score), 340.0f, 0.5f, resultColor);
+            DrawCenteredText(graphics, font, "PRESS ENTER", 440.0f, 0.35f, hintColor);
             break;
+        }
         }
 
         if (!graphics.EndFrame()) {
