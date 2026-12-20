@@ -131,7 +131,7 @@ void Enemy::Alert(float x, float z)
     m_targetZ = z;
 }
 
-void Enemy::Draw(Graphics& graphics)
+void Enemy::Draw(Graphics& graphics) const
 {
     const DirectX::XMMATRIX place = DirectX::XMMatrixRotationZ(std::sin(m_time * 3.0f) * 0.06f) *
                                     DirectX::XMMatrixRotationY(m_facing) *

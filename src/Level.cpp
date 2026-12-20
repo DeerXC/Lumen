@@ -20,6 +20,8 @@ constexpr float kOpenSpacing = 5.0f;
 constexpr float kOpenPropChance = 0.05f;
 constexpr float kStartClearRadius = 3.0f;
 constexpr int kAttemptsPerTile = 3;
+constexpr int kSpotAttempts = 200;
+constexpr float kSpotClearance = 1.0f;
 
 int levelRows = 0;
 int levelCols = 0;
@@ -308,6 +310,30 @@ bool IsOpen(float x, float z, float clearance)
         return false;
     }
     return !TooClose(x, z, clearance);
+}
+
+bool FindOpenSpot(std::mt19937& random, float centerX, float centerZ, float nearest, float farthest, float& outX,
+                  float& outZ)
+{
+    std::uniform_real_distribution<float> spotX(1.0f, static_cast<float>(levelCols - 2));
+    std::uniform_real_distribution<float> spotZ(1.0f, static_cast<float>(levelRows - 2));
+    for (int attempt = 0; attempt < kSpotAttempts; ++attempt) {
+        const float x = spotX(random);
+        const float z = spotZ(random);
+        const float dx = x - centerX;
+        const float dz = z - centerZ;
+        const float distSq = dx * dx + dz * dz;
+        if (distSq < nearest * nearest || distSq > farthest * farthest) {
+            continue;
+        }
+        if (!IsOpen(x, z, kSpotClearance)) {
+            continue;
+        }
+        outX = x;
+        outZ = z;
+        return true;
+    }
+    return false;
 }
 
 const std::vector<Prop>& LevelProps()

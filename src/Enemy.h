@@ -11,7 +11,7 @@ public:
 
     void Update(float playerX, float playerZ, float dt);
     bool IsTouching(float playerX, float playerZ, float playerRadius);
-    void Draw(Graphics& graphics);
+    void Draw(Graphics& graphics) const;
     void Alert(float x, float z);
 
 private:
