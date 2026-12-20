@@ -18,11 +18,12 @@ public:
     float GetZ() const { return m_z; }
     float GetLightRadius() const;
     PointLight GetCandleLight(float radius, float intensity) const;
-    void Draw(Graphics& graphics) const;
+    void Draw(Graphics& graphics, float time) const;
 
 private:
     float GetBob() const;
     float GetWax() const;
+    void DrawFlame(Graphics& graphics, DirectX::FXMMATRIX place, float time) const;
 
     float m_x = 0.0f;
     float m_z = 0.0f;

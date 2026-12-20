@@ -37,6 +37,8 @@ constexpr float kPulseSpeed = 3.0f;
 constexpr float kOrbCandle = 10.0f;
 constexpr int kOrbScore = 10;
 constexpr float kRefuelSpeed = 5.0f;
+constexpr float kCampfireNearest = 6.0f;
+constexpr float kCampfireFarthest = 10.0f;
 
 constexpr int kStartEnemyCount = 8;
 constexpr float kStartEnemyNearest = 18.0f;
@@ -135,7 +137,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         float startZ = 1.0f;
         FindStart('P', startX, startZ);
         player.Reset(startX, startZ);
-        campfire.Place(startX, startZ);
+        float campfireX = startX;
+        float campfireZ = startZ;
+        FindOpenSpot(random, startX, startZ, kCampfireNearest, kCampfireFarthest, campfireX, campfireZ);
+        campfire.Place(campfireX, campfireZ);
         enemies = SpawnEnemies(random, startX, startZ);
         orbs.Spawn(random, startX, startZ);
     };
@@ -266,7 +271,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         DrawFloor(graphics);
         orbs.Draw(graphics, orbPulse);
         if (scene != Scene::Title) {
-            player.Draw(graphics);
+            player.Draw(graphics, totalTime);
         }
         for (const Enemy& enemy : enemies) {
             enemy.Draw(graphics);
