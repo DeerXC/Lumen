@@ -16,12 +16,13 @@ namespace {
 constexpr int kWidth = 1280;
 constexpr int kHeight = 720;
 constexpr float kClearColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
-constexpr DirectX::XMFLOAT3 kCandleColor = { 1.0f, 0.85f, 0.6f };
-constexpr DirectX::XMFLOAT3 kOrbColor = { 1.0f, 0.75f, 0.3f };
+constexpr DirectX::XMFLOAT3 kCandleColor = { 0.55f, 0.85f, 1.0f };
+constexpr DirectX::XMFLOAT3 kOrbColor = { 1.0f, 0.6f, 0.2f };
 constexpr float kPlayerSpeed = 3.0f;
 constexpr DirectX::XMFLOAT4 kTextColor = { 1.0f, 0.85f, 0.6f, 1.0f };
 constexpr DirectX::XMFLOAT4 kHintColor = { 0.6f, 0.6f, 0.6f, 1.0f };
 constexpr float kStartCandle = 30.0f;
+constexpr float kMaxCandle = 60.0f;
 constexpr float kCameraFollow = 5.0f;
 constexpr float kTitleLightRadius = 3.5f;
 constexpr float kFadeTime = 2.0f;
@@ -133,6 +134,35 @@ void DrawProps(Graphics& graphics, float centerX, float centerZ)
     }
 }
 
+constexpr DirectX::XMFLOAT3 kBodyColor = { 0.12f, 0.11f, 0.15f };
+constexpr DirectX::XMFLOAT3 kHeadColor = { 0.17f, 0.15f, 0.21f };
+constexpr DirectX::XMFLOAT3 kWaxColor = { 0.85f, 0.82f, 0.75f };
+constexpr DirectX::XMFLOAT3 kEyeColor = { 0.75f, 0.95f, 1.0f };
+constexpr float kMaxWax = 0.8f;
+
+void DrawPlayer(Graphics& graphics, float x, float z, float facing, float bob, float wax, float flameSize)
+{
+    const DirectX::XMMATRIX place = DirectX::XMMatrixRotationY(facing) * DirectX::XMMatrixTranslation(x, bob, z);
+
+    graphics.DrawCube(DirectX::XMMatrixScaling(0.36f, 0.3f, 0.3f) *
+                          DirectX::XMMatrixTranslation(0.0f, -0.35f, 0.0f) * place,
+                      kBodyColor);
+    graphics.DrawCube(DirectX::XMMatrixScaling(0.5f, 0.45f, 0.45f) *
+                          DirectX::XMMatrixTranslation(0.0f, 0.02f, 0.0f) * place,
+                      kHeadColor);
+    for (float side : { -1.0f, 1.0f }) {
+        graphics.DrawSphere(DirectX::XMMatrixScaling(0.09f, 0.12f, 0.03f) *
+                                DirectX::XMMatrixTranslation(0.11f * side, 0.05f, 0.23f) * place,
+                            kEyeColor, 1.0f);
+    }
+    graphics.DrawCube(DirectX::XMMatrixScaling(0.12f, wax, 0.12f) *
+                          DirectX::XMMatrixTranslation(0.0f, 0.245f + wax * 0.5f, 0.0f) * place,
+                      kWaxColor);
+    graphics.DrawSphere(DirectX::XMMatrixScaling(0.1f * flameSize, 0.16f * flameSize, 0.1f * flameSize) *
+                            DirectX::XMMatrixTranslation(0.0f, 0.3f + wax, 0.0f) * place,
+                        kCandleColor, 1.0f);
+}
+
 void DrawLevel(Graphics& graphics, float centerX, float centerZ)
 {
     const int rows = LevelRows();
@@ -223,6 +253,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
 
     Scene scene = Scene::Title;
     bool showDebug = false;
+    float playerFacing = 0.0f;
+    float walkTime = 0.0f;
     float fps = 0.0f;
 
     while (window.ProcessMessages()) {
@@ -281,6 +313,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             if (length > 0.0f) {
                 moveX /= length;
                 moveZ /= length;
+                playerFacing = std::atan2(moveX, moveZ);
+                walkTime += dt;
             }
 
             playerX += moveX * kPlayerSpeed * dt;
@@ -319,6 +353,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
                 if (IsTouchingOrb(orb, playerX, playerZ)) {
                     orb.respawn = kOrbRespawnTime;
                     candle += kOrbCandle;
+                    candle = std::min(kMaxCandle, candle);
                     orbCount += 1;
                 }
             }
@@ -343,10 +378,16 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             lightRadius = 2.0f;
         }
 
+        const float bob = std::abs(std::sin(walkTime * 12.0f)) * 0.05f;
+        const float wax = kMaxWax * candle / kMaxCandle;
+        const float flameSize = lightRadius / 5.0f;
+
         float candleX = playerX;
+        float candleY = bob + 0.3f + wax;
         float candleZ = playerZ;
         if (scene == Scene::Title) {
             candleX = cameraX;
+            candleY = 0.5f;
             candleZ = cameraZ;
             lightRadius = kTitleLightRadius;
         }
@@ -362,7 +403,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         const float orbPulse = std::sin(totalTime * kPulseSpeed) * 0.5f + 0.5f;
 
         std::vector<PointLight> lights;
-        lights.push_back({ { candleX, 0.5f, candleZ }, lightRadius, kCandleColor, fade * flicker});
+        lights.push_back({ { candleX, candleY, candleZ }, lightRadius, kCandleColor, fade * flicker});
         for (const Orb& orb : orbs) {
             if (orb.respawn > 0.0f) {
                 continue;
@@ -384,8 +425,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         DrawFloor(graphics);
         DrawOrbs(graphics, orbs, orbPulse);
         if (scene != Scene::Title) {
-            graphics.DrawCube(DirectX::XMMatrixScaling(kPlayerSize, kPlayerSize, kPlayerSize) *
-                              DirectX::XMMatrixTranslation(playerX, -0.5f + kPlayerSize * 0.5f, playerZ));
+            DrawPlayer(graphics, playerX, playerZ, playerFacing, bob, wax, flameSize);
         }
         for (Enemy& enemy : enemies) {
             enemy.Draw(graphics);
