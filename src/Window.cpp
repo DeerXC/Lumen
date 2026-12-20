@@ -106,6 +106,9 @@ LRESULT Window::HandleMessage(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_KEYUP:
         m_keys[wp] = false;
         return 0;
+    case WM_KILLFOCUS:
+        std::fill(std::begin(m_keys), std::end(m_keys), false);
+        return 0;
     case WM_DESTROY:
         PostQuitMessage(0);
         return 0;

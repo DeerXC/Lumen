@@ -15,6 +15,9 @@ constexpr float kWanderSpeed = 1.2f;
 constexpr float kWanderRange = 12.0f;
 constexpr float kWanderTime = 5.0f;
 constexpr float kSearchTime = 4.0f;
+constexpr float kSearchSpeed = 1.4f;
+constexpr float kLookAroundSpeed = 2.0f;
+constexpr float kArriveDistance = 0.5f;
 constexpr DirectX::XMFLOAT3 kColor = { 0.02f, 0.02f, 0.03f };
 constexpr DirectX::XMFLOAT3 kEyeColor = { 1.0f, 1.0f, 1.0f };
 constexpr float kThickness = 0.04f;
@@ -25,8 +28,6 @@ Enemy::Enemy(float x, float z)
 {
     m_x = x;
     m_z = z;
-    m_startX = x;
-    m_startZ = z;
     m_facing = 0.0f;
     m_time = 0.0f;
     m_state = State::Wander;
@@ -36,7 +37,7 @@ Enemy::Enemy(float x, float z)
     m_random.seed(static_cast<unsigned int>(x * 73.0f + z * 151.0f));
 }
 
-bool Enemy::IsTouching(float playerX, float playerZ, float playerRadius)
+bool Enemy::IsTouching(float playerX, float playerZ, float playerRadius) const
 {
     const float dx = playerX - m_x;
     const float dz = playerZ - m_z;
@@ -56,7 +57,7 @@ void Enemy::Update(float playerX, float playerZ, float dt)
         const float dx = m_targetX - m_x;
         const float dz = m_targetZ - m_z;
         m_stateTime -= dt;
-        if (m_stateTime <= 0.0f || dx * dx + dz * dz < 0.25f) {
+        if (m_stateTime <= 0.0f || dx * dx + dz * dz < kArriveDistance * kArriveDistance) {
             PickWanderTarget(playerX, playerZ);
         }
         MoveToward(m_targetX, m_targetZ, kWanderSpeed, dt);
@@ -77,10 +78,10 @@ void Enemy::Update(float playerX, float playerZ, float dt)
     case State::Search: {
         const float dx = m_targetX - m_x;
         const float dz = m_targetZ - m_z;
-        if (dx * dx + dz * dz > 0.25f) {
-            MoveToward(m_targetX, m_targetZ, kSpeed * 0.7f, dt);
+        if (dx * dx + dz * dz > kArriveDistance * kArriveDistance) {
+            MoveToward(m_targetX, m_targetZ, kSearchSpeed, dt);
         } else {
-            m_facing += dt * 2.0f;
+            m_facing += dt * kLookAroundSpeed;
             m_stateTime -= dt;
         }
         if (toPlayerLength < kSenseRange) {
