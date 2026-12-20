@@ -3,6 +3,10 @@
 #include <algorithm>
 #include <iterator>
 
+#include <imm.h>
+
+#pragma comment(lib, "imm32.lib")
+
 namespace {
 
 constexpr wchar_t kClassName[] = L"AfterflashWindow";
@@ -43,7 +47,11 @@ bool Window::Create(HINSTANCE instance, int width, int height, const wchar_t* ti
                              CW_USEDEFAULT, CW_USEDEFAULT,
                              rc.right - rc.left, rc.bottom - rc.top,
                              nullptr, nullptr, instance, this);
-    return m_hwnd != nullptr;
+    if (!m_hwnd) {
+        return false;
+    }
+    ImmAssociateContextEx(m_hwnd, nullptr, 0);
+    return true;
 }
 
 void Window::Show(int showCommand)
