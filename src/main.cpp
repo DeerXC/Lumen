@@ -15,21 +15,66 @@ namespace {
 
 constexpr int kWidth = 1280;
 constexpr int kHeight = 720;
+constexpr float kMaxDeltaTime = 0.1f;
 constexpr float kClearColor[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
-constexpr DirectX::XMFLOAT3 kCandleColor = { 0.55f, 0.85f, 1.0f };
-constexpr DirectX::XMFLOAT3 kOrbColor = { 1.0f, 0.6f, 0.2f };
-constexpr float kPlayerSpeed = 3.0f;
 constexpr DirectX::XMFLOAT4 kTextColor = { 1.0f, 0.85f, 0.6f, 1.0f };
 constexpr DirectX::XMFLOAT4 kHintColor = { 0.6f, 0.6f, 0.6f, 1.0f };
-constexpr float kStartCandle = 30.0f;
-constexpr float kMaxCandle = 60.0f;
-constexpr float kCameraFollow = 5.0f;
-constexpr float kTitleLightRadius = 3.5f;
-constexpr float kFadeTime = 2.0f;
-constexpr float kLightningInterval = 15.0f;
-constexpr float kFlashFadeSpeed = 1.5f;
+
+constexpr float kPlayerSpeed = 3.0f;
 constexpr float kPlayerSize = 0.6f;
 constexpr float kPlayerRadius = kPlayerSize * 0.5f;
+constexpr DirectX::XMFLOAT3 kBodyColor = { 0.12f, 0.11f, 0.15f };
+constexpr DirectX::XMFLOAT3 kHeadColor = { 0.17f, 0.15f, 0.21f };
+constexpr DirectX::XMFLOAT3 kWaxColor = { 0.85f, 0.82f, 0.75f };
+constexpr DirectX::XMFLOAT3 kEyeColor = { 0.75f, 0.95f, 1.0f };
+
+constexpr float kStartCandle = 30.0f;
+constexpr float kMaxCandle = 60.0f;
+constexpr float kMaxWax = 0.8f;
+constexpr float kLargeLightCandle = 40.0f;
+constexpr float kMediumLightCandle = 15.0f;
+constexpr float kLargeLightRadius = 5.0f;
+constexpr float kMediumLightRadius = 3.5f;
+constexpr float kSmallLightRadius = 2.0f;
+constexpr DirectX::XMFLOAT3 kCandleColor = { 0.55f, 0.85f, 1.0f };
+
+constexpr float kCameraFollow = 5.0f;
+constexpr float kCameraHeight = 4.7f;
+constexpr float kCameraBack = 3.9f;
+constexpr float kTitleLightRadius = 3.5f;
+constexpr float kFadeTime = 2.0f;
+constexpr float kDrawDistance = 16.0f;
+constexpr float kFloorMargin = 8.0f;
+
+constexpr float kLightningInterval = 15.0f;
+constexpr float kFlashFadeSpeed = 1.5f;
+
+constexpr float kOrbRadius = 0.15f;
+constexpr float kOrbCandle = 10.0f;
+constexpr int kOrbScore = 10;
+constexpr float kOrbRespawnTime = 8.0f;
+constexpr float kOrbLightRadius = 1.5f;
+constexpr float kPulseSpeed = 3.0f;
+constexpr float kOrbNearest = 10.0f;
+constexpr float kOrbFarthest = 25.0f;
+constexpr int kRandomOrbCount = 8;
+constexpr DirectX::XMFLOAT3 kOrbColor = { 1.0f, 0.6f, 0.2f };
+
+constexpr int kStartEnemyCount = 8;
+constexpr float kStartEnemyNearest = 18.0f;
+constexpr float kStartEnemyFarthest = 40.0f;
+constexpr float kShadowNearest = 12.0f;
+constexpr float kShadowFarthest = 16.0f;
+constexpr size_t kMaxEnemies = 14;
+
+constexpr float kCampfireRadius = 3.0f;
+constexpr float kRefuelSpeed = 5.0f;
+constexpr DirectX::XMFLOAT3 kCampfireColor = { 1.0f, 0.55f, 0.2f };
+constexpr DirectX::XMFLOAT3 kLogColor = { 0.2f, 0.13f, 0.08f };
+
+constexpr DirectX::XMFLOAT3 kTrunkColor = { 0.25f, 0.18f, 0.12f };
+constexpr DirectX::XMFLOAT3 kLeafColor = { 0.12f, 0.22f, 0.16f };
+constexpr DirectX::XMFLOAT3 kRockColor = { 0.35f, 0.35f, 0.38f };
 
 enum class Scene
 {
@@ -75,8 +120,6 @@ void DrawOrbs(Graphics& graphics, const std::vector<Orb>& orbs, float pulse)
     }
 }
 
-constexpr float kFloorMargin = 8.0f;
-
 void DrawFloor(Graphics& graphics)
 {
     const float cols = static_cast<float>(LevelCols());
@@ -99,12 +142,6 @@ void DrawCenteredText(Graphics& graphics, const Font& font, const std::string& t
     const float x = (graphics.GetWidth() - font.Measure(text, scale)) * 0.5f;
     font.Draw(graphics, text, x, y, scale, color);
 }
-
-constexpr DirectX::XMFLOAT3 kTrunkColor = { 0.25f, 0.18f, 0.12f };
-constexpr DirectX::XMFLOAT3 kLeafColor = { 0.12f, 0.22f, 0.16f };
-constexpr DirectX::XMFLOAT3 kRockColor = { 0.35f, 0.35f, 0.38f };
-
-constexpr float kDrawDistance = 16.0f;
 
 void DrawProps(Graphics& graphics, float centerX, float centerZ)
 {
@@ -134,12 +171,6 @@ void DrawProps(Graphics& graphics, float centerX, float centerZ)
     }
 }
 
-constexpr DirectX::XMFLOAT3 kBodyColor = { 0.12f, 0.11f, 0.15f };
-constexpr DirectX::XMFLOAT3 kHeadColor = { 0.17f, 0.15f, 0.21f };
-constexpr DirectX::XMFLOAT3 kWaxColor = { 0.85f, 0.82f, 0.75f };
-constexpr DirectX::XMFLOAT3 kEyeColor = { 0.75f, 0.95f, 1.0f };
-constexpr float kMaxWax = 0.8f;
-
 void DrawPlayer(Graphics& graphics, float x, float z, float facing, float bob, float wax, float flameSize)
 {
     const DirectX::XMMATRIX place = DirectX::XMMatrixRotationY(facing) * DirectX::XMMatrixTranslation(x, bob, z);
@@ -163,6 +194,27 @@ void DrawPlayer(Graphics& graphics, float x, float z, float facing, float bob, f
                         kCandleColor, 1.0f);
 }
 
+void DrawCampfire(Graphics& graphics, float x, float z)
+{
+    for (int i = 0; i < 9; ++i) {
+        const float angle = i * 6.28f / 9.0f;
+        const float size = 0.35f + 0.1f * std::sin(i * 2.7f);
+        graphics.DrawCube(DirectX::XMMatrixScaling(size, size * 0.7f, size * 0.8f) *
+                              DirectX::XMMatrixRotationY(angle * 1.7f) *
+                              DirectX::XMMatrixTranslation(x + std::cos(angle) * 2.4f, -0.5f + size * 0.3f,
+                                                           z + std::sin(angle) * 2.4f),
+                          kRockColor);
+    }
+    for (float angle : { 0.4f, 2.0f }) {
+        graphics.DrawCube(DirectX::XMMatrixScaling(0.9f, 0.14f, 0.14f) * DirectX::XMMatrixRotationY(angle) *
+                              DirectX::XMMatrixTranslation(x, -0.42f, z),
+                          kLogColor);
+    }
+    graphics.DrawSphere(DirectX::XMMatrixScaling(0.35f, 0.6f, 0.35f) *
+                            DirectX::XMMatrixTranslation(x, -0.2f, z),
+                        kCampfireColor, 1.0f);
+}
+
 void DrawLevel(Graphics& graphics, float centerX, float centerZ)
 {
     const int rows = LevelRows();
@@ -183,17 +235,8 @@ void DrawLevel(Graphics& graphics, float centerX, float centerZ)
     }
 }
 
-constexpr float kOrbRadius = 0.15f;
-constexpr float kOrbCandle = 10.0f;
-constexpr int kOrbScore = 10;
-constexpr float kOrbRespawnTime = 8.0f;
-constexpr float kOrbLightRadius = 1.5f;
-constexpr float kPulseSpeed = 3.0f;
-constexpr float kOrbNearest = 10.0f;
-constexpr float kOrbFarthest = 25.0f;
-constexpr int kRandomOrbCount = 24;
-
-void MoveOrb(Orb& orb, std::mt19937& random, float playerX, float playerZ)
+bool FindOpenSpot(std::mt19937& random, float playerX, float playerZ, float nearest, float farthest, float& outX,
+                  float& outZ)
 {
     std::uniform_real_distribution<float> spotX(1.0f, static_cast<float>(LevelCols() - 2));
     std::uniform_real_distribution<float> spotZ(1.0f, static_cast<float>(LevelRows() - 2));
@@ -204,16 +247,22 @@ void MoveOrb(Orb& orb, std::mt19937& random, float playerX, float playerZ)
         const float dz = z - playerZ;
         const float distSq = dx * dx + dz * dz;
 
-        if (distSq < kOrbNearest * kOrbNearest || distSq > kOrbFarthest * kOrbFarthest) {
+        if (distSq < nearest * nearest || distSq > farthest * farthest) {
             continue;
         }
         if (!IsOpen(x, z, 1.0f)) {
             continue;
         }
-        orb.x = x;
-        orb.z = z;
-        return;
+        outX = x;
+        outZ = z;
+        return true;
     }
+    return false;
+}
+
+void MoveOrb(Orb& orb, std::mt19937& random, float playerX, float playerZ)
+{
+    FindOpenSpot(random, playerX, playerZ, kOrbNearest, kOrbFarthest, orb.x, orb.z);
 }
 
 std::vector<Orb> SpawnOrbs(std::mt19937& random, float playerX, float playerZ)
@@ -225,6 +274,19 @@ std::vector<Orb> SpawnOrbs(std::mt19937& random, float playerX, float playerZ)
         orbs.push_back(orb);
     }
     return orbs;
+}
+
+std::vector<Enemy> SpawnEnemies(std::mt19937& random, float playerX, float playerZ)
+{
+    std::vector<Enemy> enemies = FindEnemies();
+    for (int i = 0; i < kStartEnemyCount; ++i) {
+        float x = 0.0f;
+        float z = 0.0f;
+        if (FindOpenSpot(random, playerX, playerZ, kStartEnemyNearest, kStartEnemyFarthest, x, z)) {
+            enemies.emplace_back(x, z);
+        }
+    }
+    return enemies;
 }
 
 bool IsTouchingOrb(const Orb& orb, float playerX, float playerZ)
@@ -261,7 +323,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         return 1;
     }
     std::random_device seedSource;
-    std::mt19937 orbRandom(seedSource());
+    std::mt19937 random(seedSource());
     GenerateProps(seedSource());
 
     Font font;
@@ -278,9 +340,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     float cameraX = playerX;
     float cameraZ = playerZ;
 
-    std::vector<Enemy> enemies = FindEnemies();
+    std::vector<Enemy> enemies;
 
-    std::vector<Orb> orbs = SpawnOrbs(orbRandom, playerX, playerZ);
+    std::vector<Orb> orbs = SpawnOrbs(random, playerX, playerZ);
     float candle = kStartCandle;
     float totalTime = 0.0f;
     float survivalTime = 0.0f;
@@ -288,6 +350,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
     float resultTime = 0.0f;
     float lightningTimer = 0.0f;
     float flash = 0.0f;
+    float campfireX = playerX;
+    float campfireZ = playerZ;
 
     Scene scene = Scene::Title;
     bool showDebug = false;
@@ -297,7 +361,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
 
     while (window.ProcessMessages()) {
         const float rawDt = timer.Tick();
-        const float dt = std::min(rawDt, 0.1f);
+        const float dt = std::min(rawDt, kMaxDeltaTime);
         if (rawDt > 0.0f) {
             fps += (1.0f / rawDt - fps) * 0.05f;
         }
@@ -305,28 +369,31 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             showDebug = !showDebug;
         }
         totalTime += dt;
+        flash = std::max(0.0f, flash - dt * kFlashFadeSpeed);
+
         switch (scene) {
-        case Scene::Title:
-        {
+        case Scene::Title: {
             const float centerX = (LevelCols() - 1) * 0.5f;
             const float centerZ = (LevelRows() - 1) * 0.5f;
             cameraX = centerX + std::sin(totalTime * 0.2f) * centerX * 0.6f;
             cameraZ = centerZ + std::sin(totalTime * 0.15f) * centerZ * 0.6f;
             if (window.IsKeyPressed(VK_F5) && LoadLevel(levelPath)) {
                 GenerateProps(seedSource());
-                enemies = FindEnemies();
-                orbs = SpawnOrbs(orbRandom, playerX, playerZ);
+                enemies = SpawnEnemies(random, playerX, playerZ);
+                orbs = SpawnOrbs(random, playerX, playerZ);
             }
             if (window.IsKeyPressed(VK_RETURN)) {
                 GenerateProps(seedSource());
                 FindStart('P', playerX, playerZ);
-                enemies = FindEnemies();
-                orbs = SpawnOrbs(orbRandom, playerX, playerZ);
+                enemies = SpawnEnemies(random, playerX, playerZ);
+                orbs = SpawnOrbs(random, playerX, playerZ);
                 candle = kStartCandle;
                 survivalTime = 0.0f;
                 orbCount = 0;
                 lightningTimer = 0.0f;
                 flash = 0.0f;
+                campfireX = playerX;
+                campfireZ = playerZ;
                 scene = Scene::Playing;
             }
             break;
@@ -363,9 +430,25 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             if (lightningTimer >= kLightningInterval) {
                 lightningTimer = 0.0f;
                 flash = 1.0f;
+                float spawnX = 0.0f;
+                float spawnZ = 0.0f;
+                if (enemies.size() < kMaxEnemies &&
+                    FindOpenSpot(random, playerX, playerZ, kShadowNearest, kShadowFarthest, spawnX, spawnZ)) {
+                    enemies.emplace_back(spawnX, spawnZ);
+                }
             }
-            flash -= dt * kFlashFadeSpeed;
-            flash = std::max(0.0f, flash);
+
+            const float campfireDx = playerX - campfireX;
+            const float campfireDz = playerZ - campfireZ;
+            const bool atCampfire = campfireDx * campfireDx + campfireDz * campfireDz < kCampfireRadius * kCampfireRadius;
+            if (atCampfire) {
+                candle += kRefuelSpeed * dt;
+                candle = std::min(kMaxCandle, candle);
+                for (Enemy& enemy : enemies) {
+                    enemy.Alert(campfireX, campfireZ);
+                }
+            }
+
             candle -= dt;
             candle = std::max(0.0f, candle);
 
@@ -390,7 +473,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
                 }
                 if (IsTouchingOrb(orb, playerX, playerZ)) {
                     orb.respawn = kOrbRespawnTime;
-                    MoveOrb(orb, orbRandom, playerX, playerZ);
+                    MoveOrb(orb, random, playerX, playerZ);
                     candle += kOrbCandle;
                     candle = std::min(kMaxCandle, candle);
                     orbCount += 1;
@@ -409,17 +492,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         const int score = static_cast<int>(survivalTime) + orbCount * kOrbScore;
 
         float lightRadius = 0.0f;
-        if (candle >= 40.0f) {
-            lightRadius = 5.0f;
-        } else if (candle >= 15.0f) {
-            lightRadius = 3.5f;
+        if (candle >= kLargeLightCandle) {
+            lightRadius = kLargeLightRadius;
+        } else if (candle >= kMediumLightCandle) {
+            lightRadius = kMediumLightRadius;
         } else if (candle > 0.0f) {
-            lightRadius = 2.0f;
+            lightRadius = kSmallLightRadius;
         }
 
         const float bob = std::abs(std::sin(walkTime * 12.0f)) * 0.05f;
         const float wax = kMaxWax * candle / kMaxCandle;
-        const float flameSize = lightRadius / 5.0f;
+        const float flameSize = lightRadius / kLargeLightRadius;
 
         float candleX = playerX;
         float candleY = bob + 0.3f + wax;
@@ -442,7 +525,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         const float orbPulse = std::sin(totalTime * kPulseSpeed) * 0.5f + 0.5f;
 
         std::vector<PointLight> lights;
-        lights.push_back({ { candleX, candleY, candleZ }, lightRadius, kCandleColor, fade * flicker});
+        lights.push_back({ { candleX, candleY, candleZ }, lightRadius, kCandleColor, fade * flicker });
+        lights.push_back({ { campfireX, 0.3f, campfireZ }, kCampfireRadius + 1.5f, kCampfireColor,
+                           (1.2f + std::sin(totalTime * 9.0f) * 0.1f) * fade });
         for (const Orb& orb : orbs) {
             if (orb.respawn > 0.0f) {
                 continue;
@@ -459,13 +544,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         graphics.SetFlash(flash);
 
         graphics.SetView(DirectX::XMMatrixLookAtLH(
-            DirectX::XMVectorSet(cameraX, 4.7f, cameraZ -3.9f, 0.0f),
+            DirectX::XMVectorSet(cameraX, kCameraHeight, cameraZ - kCameraBack, 0.0f),
             DirectX::XMVectorSet(cameraX, 0.0f, cameraZ, 0.0f),
             DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f)));
 
         graphics.BeginFrame(kClearColor);
         DrawLevel(graphics, cameraX, cameraZ);
         DrawProps(graphics, cameraX, cameraZ);
+        DrawCampfire(graphics, campfireX, campfireZ);
         DrawFloor(graphics);
         DrawOrbs(graphics, orbs, orbPulse);
         if (scene != Scene::Title) {
@@ -509,5 +595,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             return 1;
         }
     }
+    CoUninitialize();
     return window.GetExitCode();
 }

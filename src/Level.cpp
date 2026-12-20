@@ -14,6 +14,13 @@ using Microsoft::WRL::ComPtr;
 
 namespace {
 
+constexpr float kTreeSpacing = 1.6f;
+constexpr float kRockSpacing = 2.0f;
+constexpr float kOpenSpacing = 5.0f;
+constexpr float kOpenPropChance = 0.05f;
+constexpr float kStartClearRadius = 3.0f;
+constexpr int kAttemptsPerTile = 3;
+
 int levelRows = 0;
 int levelCols = 0;
 std::vector<char> levelTiles;
@@ -250,7 +257,7 @@ void GenerateProps(unsigned int seed)
     float startZ = 0.0f;
     FindStart('P', startX, startZ);
 
-    const int attempts = levelRows * levelCols * 3;
+    const int attempts = levelRows * levelCols * kAttemptsPerTile;
     for (int i = 0; i < attempts; ++i) {
         const float x = unit(random) * (levelCols - 1);
         const float z = unit(random) * (levelRows - 1);
@@ -268,13 +275,13 @@ void GenerateProps(unsigned int seed)
         float minDistance = 0.0f;
         if (tile == 'f') {
             prop.type = PropType::Tree;
-            minDistance = 1.6f;
+            minDistance = kTreeSpacing;
         } else if (tile == 'r') {
             prop.type = PropType::Rock;
-            minDistance = 2.0f;
-        } else if (tile == '.' && unit(random) < 0.05f) {
+            minDistance = kRockSpacing;
+        } else if (tile == '.' && unit(random) < kOpenPropChance) {
             prop.type = unit(random) < 0.5f ? PropType::Tree : PropType::Rock;
-            minDistance = 5.0f;
+            minDistance = kOpenSpacing;
         } else {
             continue;
         }
@@ -282,7 +289,7 @@ void GenerateProps(unsigned int seed)
 
         const float startDx = x - startX;
         const float startDz = z - startZ;
-        if (startDx * startDx + startDz * startDz < 9.0f) {
+        if (startDx * startDx + startDz * startDz < kStartClearRadius * kStartClearRadius) {
             continue;
         }
 

@@ -11,8 +11,8 @@ public:
 
     void Update(float playerX, float playerZ, float dt);
     bool IsTouching(float playerX, float playerZ, float playerRadius);
-    void Reset();
     void Draw(Graphics& graphics);
+    void Alert(float x, float z);
 
 private:
     enum class State

@@ -36,16 +36,6 @@ Enemy::Enemy(float x, float z)
     m_random.seed(static_cast<unsigned int>(x * 73.0f + z * 151.0f));
 }
 
-void Enemy::Reset()
-{
-    m_x = m_startX;
-    m_z = m_startZ;
-    m_state = State::Wander;
-    m_stateTime = 0.0f;
-    m_targetX = m_startX;
-    m_targetZ = m_startZ;
-}
-
 bool Enemy::IsTouching(float playerX, float playerZ, float playerRadius)
 {
     const float dx = playerX - m_x;
@@ -128,6 +118,17 @@ void Enemy::PickWanderTarget(float playerX, float playerZ)
     m_targetX = std::clamp(playerX + offset(m_random), 1.0f, static_cast<float>(LevelCols() - 2));
     m_targetZ = std::clamp(playerZ + offset(m_random), 1.0f, static_cast<float>(LevelRows() - 2));
     m_stateTime = kWanderTime;
+}
+
+void Enemy::Alert(float x, float z)
+{
+    if (m_state == State::Chase) {
+        return;
+    }
+    m_state = State::Search;
+    m_stateTime = kSearchTime;
+    m_targetX = x;
+    m_targetZ = z;
 }
 
 void Enemy::Draw(Graphics& graphics)
