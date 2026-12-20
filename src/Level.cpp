@@ -295,6 +295,14 @@ void GenerateProps(unsigned int seed)
     }
 }
 
+bool IsOpen(float x, float z, float clearance)
+{
+    if (IsWall(LevelTile(RowFromZ(z), ColFromX(x)))) {
+        return false;
+    }
+    return !TooClose(x, z, clearance);
+}
+
 const std::vector<Prop>& LevelProps()
 {
     return levelProps;

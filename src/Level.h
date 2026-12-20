@@ -35,4 +35,5 @@ std::vector<TilePosition> FindTiles(char tile);
 void FindStart(char tile, float& x, float& z);
 void CollideWithLevel(float& x, float& z, float radius);
 void GenerateProps(unsigned int seed);
+bool IsOpen(float x, float z, float clearance);
 const std::vector<Prop>& LevelProps();

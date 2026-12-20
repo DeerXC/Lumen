@@ -189,6 +189,43 @@ constexpr int kOrbScore = 10;
 constexpr float kOrbRespawnTime = 8.0f;
 constexpr float kOrbLightRadius = 1.5f;
 constexpr float kPulseSpeed = 3.0f;
+constexpr float kOrbNearest = 10.0f;
+constexpr float kOrbFarthest = 25.0f;
+constexpr int kRandomOrbCount = 24;
+
+void MoveOrb(Orb& orb, std::mt19937& random, float playerX, float playerZ)
+{
+    std::uniform_real_distribution<float> spotX(1.0f, static_cast<float>(LevelCols() - 2));
+    std::uniform_real_distribution<float> spotZ(1.0f, static_cast<float>(LevelRows() - 2));
+    for (int attempt = 0; attempt < 200; ++attempt) {
+        const float x = spotX(random);
+        const float z = spotZ(random);
+        const float dx = x - playerX;
+        const float dz = z - playerZ;
+        const float distSq = dx * dx + dz * dz;
+
+        if (distSq < kOrbNearest * kOrbNearest || distSq > kOrbFarthest * kOrbFarthest) {
+            continue;
+        }
+        if (!IsOpen(x, z, 1.0f)) {
+            continue;
+        }
+        orb.x = x;
+        orb.z = z;
+        return;
+    }
+}
+
+std::vector<Orb> SpawnOrbs(std::mt19937& random, float playerX, float playerZ)
+{
+    std::vector<Orb> orbs = FindOrbs();
+    for (int i = 0; i < kRandomOrbCount; ++i) {
+        Orb orb{ playerX, playerZ };
+        MoveOrb(orb, random, playerX, playerZ);
+        orbs.push_back(orb);
+    }
+    return orbs;
+}
 
 bool IsTouchingOrb(const Orb& orb, float playerX, float playerZ)
 {
@@ -224,6 +261,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
         return 1;
     }
     std::random_device seedSource;
+    std::mt19937 orbRandom(seedSource());
     GenerateProps(seedSource());
 
     Font font;
@@ -242,7 +280,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
 
     std::vector<Enemy> enemies = FindEnemies();
 
-    std::vector<Orb> orbs = FindOrbs();
+    std::vector<Orb> orbs = SpawnOrbs(orbRandom, playerX, playerZ);
     float candle = kStartCandle;
     float totalTime = 0.0f;
     float survivalTime = 0.0f;
@@ -277,13 +315,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             if (window.IsKeyPressed(VK_F5) && LoadLevel(levelPath)) {
                 GenerateProps(seedSource());
                 enemies = FindEnemies();
-                orbs = FindOrbs();
+                orbs = SpawnOrbs(orbRandom, playerX, playerZ);
             }
             if (window.IsKeyPressed(VK_RETURN)) {
                 GenerateProps(seedSource());
                 FindStart('P', playerX, playerZ);
                 enemies = FindEnemies();
-                orbs = FindOrbs();
+                orbs = SpawnOrbs(orbRandom, playerX, playerZ);
                 candle = kStartCandle;
                 survivalTime = 0.0f;
                 orbCount = 0;
@@ -352,6 +390,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
                 }
                 if (IsTouchingOrb(orb, playerX, playerZ)) {
                     orb.respawn = kOrbRespawnTime;
+                    MoveOrb(orb, orbRandom, playerX, playerZ);
                     candle += kOrbCandle;
                     candle = std::min(kMaxCandle, candle);
                     orbCount += 1;
