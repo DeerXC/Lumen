@@ -447,6 +447,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand)
             if (orb.respawn > 0.0f) {
                 continue;
             }
+            const float dx = orb.x - cameraX;
+            const float dz = orb.z - cameraZ;
+            if (dx * dx + dz * dz > kDrawDistance * kDrawDistance) {
+                continue;
+            }
             lights.push_back({ { orb.x, 0.0f, orb.z }, kOrbLightRadius, kOrbColor, orbPulse * fade });
         }
         graphics.SetLights(lights);
