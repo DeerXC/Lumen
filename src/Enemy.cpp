@@ -1,6 +1,7 @@
 #include "Enemy.h"
 #include "Level.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -9,6 +10,11 @@ constexpr float kSize = 0.6f;
 constexpr float kRadius = kSize * 0.5f;
 constexpr float kSpeed = 2.0f;
 constexpr float kSenseRange = 6.0f;
+constexpr float kLoseRange = 9.0f;
+constexpr float kWanderSpeed = 1.2f;
+constexpr float kWanderRange = 12.0f;
+constexpr float kWanderTime = 5.0f;
+constexpr float kSearchTime = 4.0f;
 constexpr DirectX::XMFLOAT3 kColor = { 0.02f, 0.02f, 0.03f };
 constexpr DirectX::XMFLOAT3 kEyeColor = { 1.0f, 1.0f, 1.0f };
 constexpr float kThickness = 0.04f;
@@ -23,12 +29,21 @@ Enemy::Enemy(float x, float z)
     m_startZ = z;
     m_facing = 0.0f;
     m_time = 0.0f;
+    m_state = State::Wander;
+    m_stateTime = 0.0f;
+    m_targetX = x;
+    m_targetZ = z;
+    m_random.seed(static_cast<unsigned int>(x * 73.0f + z * 151.0f));
 }
 
 void Enemy::Reset()
 {
     m_x = m_startX;
     m_z = m_startZ;
+    m_state = State::Wander;
+    m_stateTime = 0.0f;
+    m_targetX = m_startX;
+    m_targetZ = m_startZ;
 }
 
 bool Enemy::IsTouching(float playerX, float playerZ, float playerRadius)
@@ -42,21 +57,77 @@ bool Enemy::IsTouching(float playerX, float playerZ, float playerRadius)
 
 void Enemy::Update(float playerX, float playerZ, float dt)
 {
-    float toPlayerX = playerX - m_x;
-    float toPlayerZ = playerZ - m_z;
+    const float toPlayerX = playerX - m_x;
+    const float toPlayerZ = playerZ - m_z;
     const float toPlayerLength = std::sqrt(toPlayerX * toPlayerX + toPlayerZ * toPlayerZ);
-    if (toPlayerLength > 0) {
-        toPlayerX /= toPlayerLength;
-        toPlayerZ /= toPlayerLength;
-        m_facing = std::atan2(toPlayerX, toPlayerZ);
+
+    switch (m_state) {
+    case State::Wander: {
+        const float dx = m_targetX - m_x;
+        const float dz = m_targetZ - m_z;
+        m_stateTime -= dt;
+        if (m_stateTime <= 0.0f || dx * dx + dz * dz < 0.25f) {
+            PickWanderTarget(playerX, playerZ);
+        }
+        MoveToward(m_targetX, m_targetZ, kWanderSpeed, dt);
+        if (toPlayerLength < kSenseRange) {
+            m_state = State::Chase;
+        }
+        break;
     }
-    if (toPlayerLength < kSenseRange) {
-        m_x += toPlayerX * kSpeed * dt;
-        m_z += toPlayerZ * kSpeed * dt;
+    case State::Chase:
+        m_targetX = playerX;
+        m_targetZ = playerZ;
+        MoveToward(playerX, playerZ, kSpeed, dt);
+        if (toPlayerLength > kLoseRange) {
+            m_state = State::Search;
+            m_stateTime = kSearchTime;
+        }
+        break;
+    case State::Search: {
+        const float dx = m_targetX - m_x;
+        const float dz = m_targetZ - m_z;
+        if (dx * dx + dz * dz > 0.25f) {
+            MoveToward(m_targetX, m_targetZ, kSpeed * 0.7f, dt);
+        } else {
+            m_facing += dt * 2.0f;
+            m_stateTime -= dt;
+        }
+        if (toPlayerLength < kSenseRange) {
+            m_state = State::Chase;
+        } else if (m_stateTime <= 0.0f) {
+            m_state = State::Wander;
+            m_stateTime = 0.0f;
+        }
+        break;
+    }
     }
 
     CollideWithLevel(m_x, m_z, kRadius);
     m_time += dt;
+}
+
+void Enemy::MoveToward(float targetX, float targetZ, float speed, float dt)
+{
+    float dx = targetX - m_x;
+    float dz = targetZ - m_z;
+    const float length = std::sqrt(dx * dx + dz * dz);
+    if (length <= 0.0f) {
+        return;
+    }
+    dx /= length;
+    dz /= length;
+    m_x += dx * speed * dt;
+    m_z += dz * speed * dt;
+    m_facing = std::atan2(dx, dz);
+}
+
+void Enemy::PickWanderTarget(float playerX, float playerZ)
+{
+    std::uniform_real_distribution<float> offset(-kWanderRange, kWanderRange);
+    m_targetX = std::clamp(playerX + offset(m_random), 1.0f, static_cast<float>(LevelCols() - 2));
+    m_targetZ = std::clamp(playerZ + offset(m_random), 1.0f, static_cast<float>(LevelRows() - 2));
+    m_stateTime = kWanderTime;
 }
 
 void Enemy::Draw(Graphics& graphics)

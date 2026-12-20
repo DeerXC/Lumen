@@ -2,6 +2,8 @@
 
 #include "Graphics.h"
 
+#include <random>
+
 class Enemy
 {
 public:
@@ -13,10 +15,25 @@ public:
     void Draw(Graphics& graphics);
 
 private:
+    enum class State
+    {
+        Wander,
+        Chase,
+        Search,
+    };
+
+    void MoveToward(float targetX, float targetZ, float speed, float dt);
+    void PickWanderTarget(float playerX, float playerZ);
+
     float m_x;
     float m_z;
     float m_startX;
     float m_startZ;
     float m_facing;
     float m_time;
+    State m_state;
+    float m_stateTime;
+    float m_targetX;
+    float m_targetZ;
+    std::mt19937 m_random;
 };
