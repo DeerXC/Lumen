@@ -17,4 +17,6 @@ private:
     float m_z;
     float m_startX;
     float m_startZ;
+    float m_facing;
+    float m_time;
 };
